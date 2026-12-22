@@ -10,6 +10,10 @@ import tempfile
 import zipfile
 import zlib
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import acmimg
 
 ROOT = Path(__file__).resolve().parent
 KIT = {
@@ -27,6 +31,25 @@ def validate_kit(folder):
             raise ValueError(f"invalid kit file {name}")
         if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
             raise ValueError(f"kit checksum mismatch for {name}")
+
+
+def persistent_kernel(folder):
+    """Read and pin the kit's NAND kernel without executing the kit writer."""
+    path = folder / "data" / "install_uRamdisk"
+    if path.stat().st_size != 6472174:
+        raise ValueError("unrecognized legacy installer length")
+    data = path.read_bytes()
+    expected = "893afb063f17fae6d06d574ede872a2cf4e2e6ca5b7e3b8836a899d677e1cfc4"
+    if hashlib.sha256(data).hexdigest() != expected:
+        raise ValueError("unrecognized legacy installer checksum")
+    image = acmimg.parse_uimage(data, "kit installer")
+    entries = acmimg.parse_cpio(acmimg.gunzip_first(image["payload"]))
+    nandc = next(item["data"] for item in entries if item["name"] == "data/nandc.img")
+    kernel = acmimg.Fat12(nandc).read_file("UIMAGE")
+    expected = "13286c3651b26ea2baad885ad7e6f56d748f117e8bb4aeee35556256c3f3dc60"
+    if hashlib.sha256(kernel).hexdigest() != expected:
+        raise ValueError("unrecognized persistent kernel checksum")
+    return kernel
 
 
 def normalize_roms(inputs, records, output):
@@ -72,6 +95,7 @@ def prepare_image(payload, vf2, daytona, kit, output):
     with tempfile.TemporaryDirectory(prefix="acm-owner-", dir=output.parent) as folder:
         temp = Path(folder)
         validate_kit(kit)
+        persistent_kernel(kit)
         for title, inputs in (("vf2", vf2), ("daytona", daytona)):
             normalize_roms(inputs, release["sets"][title], temp / f"{title}.zip")
         image = temp / "candidate.img"

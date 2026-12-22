@@ -8,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import acmimg
+from setup_image import persistent_kernel, validate_kit
 
 ENV_SIZE = 128 * 1024
 FACTORY = {
@@ -58,6 +59,26 @@ def add_ramdisk(fat, content):
     fat.replace_file("URAMDISK", content)
 
 
+def expand_factory_fat(stock):
+    """Grow the known 4 MiB factory FAT12 filesystem within its 8 MiB dump."""
+    fat = acmimg.Fat12(stock)
+    sectors = 6 * 1024 * 1024 // fat.bps
+    fat_sectors = 9
+    delta_sectors = (fat_sectors - fat.fat_size) * fat.nfats
+    prior_end = fat.total * fat.bps
+    shift = delta_sectors * fat.bps
+    image = bytearray(stock)
+    struct.pack_into("<H", image, 19, sectors)
+    struct.pack_into("<H", image, 22, fat_sectors)
+    for index in range(fat.nfats):
+        start = fat.fat_start + index * fat.fat_size * fat.bps
+        dest = fat.fat_start + index * fat_sectors * fat.bps
+        table = stock[start:start + fat.fat_size * fat.bps]
+        image[dest:dest + fat_sectors * fat.bps] = table.ljust(fat_sectors * fat.bps, bytes(1))
+    image[fat.root_start + shift:prior_end + shift] = stock[fat.root_start:prior_end]
+    return acmimg.Fat12(image)
+
+
 def build_nandc(stock, kernel, ramdisk):
     checked_stock(stock, "nandc")
     for name, image in (("kernel", kernel), ("ramdisk", ramdisk)):
@@ -65,6 +86,13 @@ def build_nandc(stock, kernel, ramdisk):
         if not parsed["header_crc_ok"]:
             raise ValueError(f"invalid {name} uImage")
     fat = acmimg.Fat12(stock)
+    cluster_bytes = fat.spc * fat.bps
+    needed = sum((len(data) + cluster_bytes - 1) // cluster_bytes for data in (kernel, ramdisk))
+    old_kernel = fat.read_file("UIMAGE")
+    available = sum(fat.fat_get(c) == 0 for c in range(2, fat.num_clusters + 2))
+    available += (len(old_kernel) + cluster_bytes - 1) // cluster_bytes
+    if needed > available:
+        fat = expand_factory_fat(stock)
     fat.replace_file("UIMAGE", kernel)
     add_ramdisk(fat, ramdisk)
     fat.verify("UIMAGE", kernel)
@@ -75,15 +103,20 @@ def build_nandc(stock, kernel, ramdisk):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("factory", type=Path)
-    parser.add_argument("kernel", type=Path)
+    parser.add_argument("kernel", type=Path, help="a baseline uImage or an ACM-CFW kit directory")
     parser.add_argument("ramdisk", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     try:
+        if args.kernel.is_dir():
+            validate_kit(args.kernel)
+            kernel = persistent_kernel(args.kernel)
+        else:
+            kernel = args.kernel.read_bytes()
         images = {
             "nandb": build_nandb((args.factory / "nandb.img").read_bytes()),
             "nandc": build_nandc((args.factory / "nandc.img").read_bytes(),
-                                 args.kernel.read_bytes(), args.ramdisk.read_bytes()),
+                                 kernel, args.ramdisk.read_bytes()),
         }
         args.output.mkdir()
         for name, data in images.items():

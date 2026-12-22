@@ -1,5 +1,5 @@
 #!/bin/busybox sh
-# Transaction logic for a ramdisk replay. Device nodes are intentionally rejected.
+# Installer transaction. The default backend accepts only regular images.
 set -eu
 [ "$#" -eq 3 ] || { echo "usage: init <image-directory> <job-directory> <start|checkpoint|resume>" >&2; exit 2; }
 images=$1
@@ -12,11 +12,14 @@ bb() {
     fi
 }
 
+. "${ACM_DEVICE_ADAPTER:-/device-adapter.sh}"
+adapter_init || exit 10
 partitions='nanda nandb nandc nandd nande nandf nandg'
 for part in $partitions; do
-    path="$images/$part.img"
-    [ -f "$path" ] && [ ! -L "$path" ] || exit 10
+    path=$(adapter_path "$part") && adapter_check "$path" || exit 10
 done
+live_c_path=$(adapter_path nandc)
+live_b_path=$(adapter_path nandb)
 for part in nandc nandb; do
     [ -f "$job/target/$part.img" ] && [ ! -L "$job/target/$part.img" ] || exit 10
 done
@@ -25,15 +28,12 @@ digest() {
     printf '%s\n' "${result%% *}"
 }
 verify() {
-    first=$(digest "$1") && second=$(digest "$1") &&
+    adapter_flush "$1" && first=$(digest "$1") &&
+        adapter_flush "$1" && second=$(digest "$1") &&
         [ "$first" = "$2" ] && [ "$second" = "$2" ]
 }
 record() {
     printf '%s\n' "$1" >>"$job/journal" && bb sync
-}
-write_part() {
-    [ -f "$images/$1.img" ] && [ ! -L "$images/$1.img" ] &&
-        bb dd "if=$2" "of=$images/$1.img" bs=1048576 conv=notrunc && bb sync
 }
 prior_digest() {
     bb awk -v file="$1.img" '$2 == file { print $1; found++ } END { exit found != 1 }' "$job/backup/SHA256SUMS"
@@ -43,8 +43,8 @@ rollback() {
     for part in $1; do
         expected=$(prior_digest "$part") &&
             verify "$job/backup/$part.img" "$expected" &&
-            write_part "$part" "$job/backup/$part.img" &&
-            verify "$images/$part.img" "$expected" || bad=1
+            adapter_write "$part" "$job/backup/$part.img" &&
+            verify "$(adapter_path "$part")" "$expected" || bad=1
     done
     if [ "$bad" -eq 0 ]; then
         record rollback-verified
@@ -57,13 +57,13 @@ rollback() {
 target_c=$(digest "$job/target/nandc.img")
 target_b=$(digest "$job/target/nandb.img")
 for part in nandc nandb; do
-    [ "$(bb wc -c <"$images/$part.img")" = "$(bb wc -c <"$job/target/$part.img")" ] || exit 13
+    [ "$(adapter_size "$(adapter_path "$part")")" = "$(bb wc -c <"$job/target/$part.img")" ] || exit 13
 done
 case "$action" in
     start|checkpoint)
         [ ! -e "$job/journal" ] || exit 11
-        live_c=$(digest "$images/nandc.img")
-        live_b=$(digest "$images/nandb.img")
+        live_c=$(digest "$live_c_path")
+        live_b=$(digest "$live_b_path")
         bb grep -Fx "$live_c $live_b" "$job/allowed-pairs" >/dev/null || exit 12
         if [ "$live_c" = "$target_c" ] && [ "$live_b" = "$target_b" ]; then
             record already-installed
@@ -71,8 +71,9 @@ case "$action" in
         fi
         bb mkdir "$job/backup" || exit 14
         for part in $partitions; do
-            expected=$(digest "$images/$part.img") &&
-                bb cp "$images/$part.img" "$job/backup/$part.img" &&
+            path=$(adapter_path "$part") &&
+                expected=$(digest "$path") &&
+                adapter_backup "$path" "$job/backup/$part.img" &&
                 verify "$job/backup/$part.img" "$expected" || exit 14
             printf '%s  %s.img\n' "$expected" "$part" >>"$job/backup/SHA256SUMS"
         done
@@ -81,7 +82,7 @@ case "$action" in
         printf '%s %s\n' "$target_c" "$target_b" >"$job/target-pair"
         record backup-verified
         record write-intent-nandc
-        if ! write_part nandc "$job/target/nandc.img" || ! verify "$images/nandc.img" "$target_c"; then
+        if ! adapter_write nandc "$job/target/nandc.img" || ! verify "$live_c_path" "$target_c"; then
             rollback nandc
         fi
         record nandc-verified
@@ -94,16 +95,16 @@ case "$action" in
         [ "$(bb tail -n 1 "$job/journal")" = checkpoint-after-nandc ] || exit 11
         [ "$(bb cat "$job/target-pair")" = "$target_c $target_b" ] || exit 12
         (cd "$job/backup" && bb sha256sum -c SHA256SUMS) || exit 14
-        verify "$images/nandc.img" "$target_c" || exit 12
+        verify "$live_c_path" "$target_c" || exit 12
         prior_b=$(prior_digest nandb)
-        verify "$images/nandb.img" "$prior_b" || exit 12
+        verify "$live_b_path" "$prior_b" || exit 12
         ;;
     *) exit 2 ;;
 esac
 record write-intent-nandb
-if ! write_part nandb "$job/target/nandb.img" ||
-    ! verify "$images/nandb.img" "$target_b" ||
-    ! verify "$images/nandc.img" "$target_c"; then
+if ! adapter_write nandb "$job/target/nandb.img" ||
+    ! verify "$live_b_path" "$target_b" ||
+    ! verify "$live_c_path" "$target_c"; then
     rollback 'nandb nandc'
 fi
 record committed

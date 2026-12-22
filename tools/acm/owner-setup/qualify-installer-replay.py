@@ -28,7 +28,7 @@ for entry in acmimg.parse_cpio(acmimg.gunzip_first(image["payload"])):
 
 bs = root / "extracted/bin/busybox"
 init = root / "extracted/init"
-env = dict(os.environ, ACM_FIXTURE_BUSYBOX=str(bs), ACM_FIXTURE_QEMU=emulator)
+env = dict(os.environ, ACM_FIXTURE_BUSYBOX=str(bs), ACM_FIXTURE_QEMU=emulator, ACM_DEVICE_ADAPTER=str(root / "extracted/device-adapter.sh"))
 
 
 def fixture(name):
@@ -95,3 +95,17 @@ for name, want in (("c", 20), ("b", 20), ("rollback", 21)):
     replay("failed write " + name, "start", want, live, job,
            dict(env, ACM_FIXTURE_QEMU=str(wrapper), FAULT=name))
     assert (live / "nandc.img").read_bytes() == b"factory" * 1024
+
+live, job = fixture("symlink")
+partition = live / "nandc.img"
+partition.rename(live / "real-nandc.img")
+partition.symlink_to("real-nandc.img")
+replay("partition symlink rejected", "start", 10, live, job)
+assert not (job / "journal").exists()
+
+live, job = fixture("cabinet-backend")
+replay("cabinet mode rejects fixtures", "start", 10, live, job,
+       dict(env, ACM_INSTALL_BACKEND="cabinet", ACM_INSTALL_APPROVED="1"))
+replay("cabinet mode rejects fixture launcher", "start", 10, Path("/dev"), job,
+       dict(env, ACM_INSTALL_BACKEND="cabinet", ACM_INSTALL_APPROVED="1"))
+assert not (job / "journal").exists()

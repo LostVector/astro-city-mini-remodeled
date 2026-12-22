@@ -108,7 +108,9 @@ static int snapshot_strip(void)
             clean_snapshot[y][x] = red << 16 | green << 8 | blue;
         }
     }
-    return hash == 0xc6c28764u;
+    // The #31 kit paints a green Loading label higher on the screen.
+    // Its lower strip is solid black. Preserve that band and the label above it.
+    return hash == 0x72e19a25u || hash == 0xc6c28764u;
 }
 
 static void copy_strip(void)

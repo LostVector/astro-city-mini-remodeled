@@ -22,6 +22,7 @@ def main():
         ("bin", stat.S_IFDIR | 0o755, b""),
         ("bin/busybox", stat.S_IFREG | 0o755, args.busybox.read_bytes()),
         ("bootstatus", stat.S_IFREG | 0o755, args.bootstatus.read_bytes()),
+        ("device-adapter.sh", stat.S_IFREG | 0o755, source.with_name("device-adapter.sh").read_text(encoding="utf-8").encode()),
         ("init", stat.S_IFREG | 0o755, source.read_text(encoding="utf-8").encode()),
     ]
     for name, _, data in files[1:3]:
