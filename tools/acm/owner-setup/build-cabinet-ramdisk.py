@@ -1,4 +1,4 @@
-﻿"""Rebuild the first cabinet test ramdisk from the owner-local R1b archive."""
+"""Rebuild the first cabinet test ramdisk from the owner-local R1b archive."""
 import argparse
 import gzip
 import lzma
@@ -14,6 +14,7 @@ def main():
     for name in ("template", "bootstatus", "out"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--xz", action="store_true", help="package a kernel-decompressed XZ initramfs")
+    parser.add_argument('--halt-without-stick', action='store_true')
     args = parser.parse_args()
     original = args.template.read_bytes()
     if acmimg.sha256(original) != "8784c25993ff372cacd5c9612317f52f924582368e7c595319e7bc06544bad55":
@@ -25,6 +26,21 @@ def main():
     if len(matches) != 1 or binary[:6] != b"\x7fELF\x01\x01" or binary[18:20] != b"\x28\0":
         parser.error("expected one bootstatus entry and a 32-bit ARM replacement")
     matches[0]["data"] = binary
+    if args.halt_without_stick:
+        init, = (entry for entry in entries if entry["name"].removeprefix("./") == "init")
+        code = init["data"].decode("ascii")
+        start = code.index("boot_internal() {")
+        stop = code.index("do_mount() {", start)
+        code = code[:start] + """boot_internal() {
+    status_set test-halt 0
+    echo "STICK NOT FOUND - TEST HALTED" >/dev/kmsg
+    while :; do sleep 3600; done
+}
+""" + code[stop:]
+        start = code.index("    # update the squashfs")
+        stop = code.index("    # create an overlay on memory", start)
+        code = code[:start] + code[stop:]
+        init["data"] = code.encode("ascii")
     archive = acmimg.pack_cpio(entries)
     if acmimg.parse_cpio(archive) != entries:
         parser.error("ramdisk entries failed round-trip verification")
