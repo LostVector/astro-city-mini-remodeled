@@ -1,4 +1,4 @@
-"""Build owner setup candidate partition files from the qualified factory dump."""
+﻿"""Build owner setup candidate partition files from the qualified factory dump."""
 import argparse
 import hashlib
 import struct
@@ -79,7 +79,7 @@ def expand_factory_fat(stock):
     return acmimg.Fat12(image)
 
 
-def build_nandc(stock, kernel, ramdisk):
+def build_nandc(stock, kernel, ramdisk, *, keep_factory_fat=False):
     checked_stock(stock, "nandc")
     for name, image in (("kernel", kernel), ("ramdisk", ramdisk)):
         parsed = acmimg.parse_uimage(image, name)
@@ -92,6 +92,8 @@ def build_nandc(stock, kernel, ramdisk):
     available = sum(fat.fat_get(c) == 0 for c in range(2, fat.num_clusters + 2))
     available += (len(old_kernel) + cluster_bytes - 1) // cluster_bytes
     if needed > available:
+        if keep_factory_fat:
+            raise ValueError('kernel and ramdisk exceed factory FAT capacity')
         fat = expand_factory_fat(stock)
     fat.replace_file("UIMAGE", kernel)
     add_ramdisk(fat, ramdisk)
@@ -106,6 +108,7 @@ def main():
     parser.add_argument("kernel", type=Path, help="a baseline uImage or an ACM-CFW kit directory")
     parser.add_argument("ramdisk", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument('--keep-factory-fat', action='store_true')
     args = parser.parse_args()
     try:
         if args.kernel.is_dir():
@@ -116,7 +119,8 @@ def main():
         images = {
             "nandb": build_nandb((args.factory / "nandb.img").read_bytes()),
             "nandc": build_nandc((args.factory / "nandc.img").read_bytes(),
-                                 kernel, args.ramdisk.read_bytes()),
+                                 kernel, args.ramdisk.read_bytes(),
+                                 keep_factory_fat=args.keep_factory_fat),
         }
         args.output.mkdir()
         for name, data in images.items():
