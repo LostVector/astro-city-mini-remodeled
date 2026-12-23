@@ -60,8 +60,8 @@ if [ "$TEST_MODE" = failed ] && [ "$(grep -c replay "$TEST_ROOT/events")" = 1 ];
     echo 'fixture error'
     exit 73
 fi
-awk 'BEGIN { print "frame,sim_wait_ns,sim_task_ns,swap_end_ns";
-for (i=1;i<=266;i++) printf "%d,0,0,%.0f\n",2103+i,17390000*i }' >"$VF2_FRAME_TRACE"
+awk 'BEGIN { print "frame,sim_wait_ns,sim_task_ns,swap_end_ns,swap_start_ns";
+for (i=1;i<=266;i++) printf "%d,0,0,%.0f,%.0f\n",2103+i,17390000*i+100000,17390000*i }' >"$VF2_FRAME_TRACE"
 echo 'Core state hash: fixture'
 echo 'Geometry state hash: fixture'
 echo '0 underruns'
@@ -91,7 +91,9 @@ start_menu() { echo menu >>"$TEST_ROOT/events"; }
             assert (diag / "run-dural-once.done").exists()
             assert (results / "result").read_text().strip() == ("0" if mode == "ok" else "1")
             assert (results / "nand-1.sha256").read_bytes() == (results / "nand-2.sha256").read_bytes()
-            assert (results / "replay-2/frame-summary.txt").read_text().startswith("ticks=266 presents=266")
+            summary = (results / "replay-2/frame-summary.txt").read_text()
+            for metric in ("swap_start_ns", "swap_end_ns"):
+                assert f"metric={metric} ticks=266 presents=266" in summary
             assert (results / "replay-1/exit-status").read_text().strip() == ("0" if mode == "ok" else "73")
             assert (results / "replay-1/guard/opp-receipt").exists()
             subprocess.run(command, env=env, check=True)

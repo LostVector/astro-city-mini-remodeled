@@ -1,4 +1,4 @@
-# Astro City Mini stick and NANDC provenance
+﻿# Astro City Mini stick and NANDC provenance
 
 The latest partial install is the `save-ui-native` package at `a743bd7`. Its seven runtime files are recorded in `save-ui-native-a743bd7/stick-update-manifest.tsv`. Earlier evidence includes the save-UI install receipt, Arm A package and runtime receipts, R315 full-tree PC archive, and two R1b NANDC readbacks. The last complete tree available here predates the partial installs. An inherited row records the archived bytes and is explicitly marked when there is no later verification. Runtime data, ROMs, artwork and mutable saves are outside this executable and script inventory.
 
@@ -77,3 +77,5 @@ The `a743bd7` install binaries include the save-window fix now at `d3658c3`. The
 The owner update's boot/batocera is a repack of the SHA-256-pinned R315 boot/batocera archive above. [The committed patch recipe](owner-setup/build-kit-stick-update.py) extracts it, verifies the exact upstream init blob, applies the owner cap initialization, adds the committed early hook, and repacks with XZ. The remaining squashfs content is inherited from the archive and retains the provenance limits in the table above.
 
 The recipe accepts the exact fork/main tools/acm/usb-boot/run-overlay-game blob at 5303b55, SHA-256 83af35227ec40d6b0a9a09a3c322e886fecb215ba28a8606163a972ea09101ca. Its launcher delta covers cap selection, frequency and cooling checks, voltage telemetry, the fallback receipt and VF2 adaptive frame skip. The generated TSV records the archived old and staged new hashes of every updated file. Compare the old squashfs hash to the physical stick before copying.
+
+The approved pacing update replaces the historical arm A env with SHA-256 f3fab7edf64777a60210825eb75f88716be1b63a891652af3b07c8a1c5561575. The VF2 release build copies its committed release/arm-a-env.sh to the output as env.sh and validates it with release/check-stick-env.sh. The check requires VF2_PRESENT_AT_TICK=1 and VF2_PACE_SPIN_US=1000. The historical hash in the inventory remains the pre-pacing reference. These settings apply to the VF2 launch path.

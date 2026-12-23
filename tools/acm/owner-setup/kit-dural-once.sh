@@ -52,8 +52,9 @@ replay() {
     printf '%s\n' "$result" >"$run/exit-status"
     "$bb" grep -E 'state hash:|underruns|dropped ticks' "$run/game.log" >"$run/game-summary.txt" || :
     if [ -s "$run/frames.csv" ]; then
-        "$bb" awk -F, '
-            NR == 1 { for (j=1;j<=NF;j++) if ($j=="swap_end_ns") s=j; next }
+        for metric in swap_start_ns swap_end_ns; do
+        "$bb" awk -F, -v metric="$metric" '
+            NR == 1 { for (j=1;j<=NF;j++) if ($j==metric) s=j; next }
             $1 != 2102 + NR { bad_ticks=1 }
             s && $s+0>0 {
                 presents++
@@ -71,12 +72,13 @@ replay() {
                     for (j=i-1;j>0 && values[j]>v;j--) values[j+1]=values[j]
                     values[j+1]=v
                 }
-                printf "ticks=%d presents=%d intervals=%d deadline_ms=%.6f missed=%d\n",NR-1,presents,n,1000/57.52,missed
+                printf "metric=%s ticks=%d presents=%d intervals=%d deadline_ms=%.6f over_period=%d\n",metric,NR-1,presents,n,1000/57.52,missed
                 # The replay loads tick 2100 and the release warms up three
                 # ticks internally. Trace rows cover ticks 2104 through 2369.
                 if (!n || bad_ticks || NR!=267) exit 1
-                printf "mean_ms=%.6f p95_ms=%.6f p99_ms=%.6f max_ms=%.6f\n",sum/n,values[int((95*n+99)/100)],values[int((99*n+99)/100)],values[n]
-            }' "$run/frames.csv" >"$run/frame-summary.txt" || result=1
+                printf "mean_ms=%.6f p50_ms=%.6f p95_ms=%.6f p99_ms=%.6f max_ms=%.6f\n",sum/n,(values[int((n+1)/2)]+values[int((n+2)/2)])/2,values[int((95*n+99)/100)],values[int((99*n+99)/100)],values[n]
+            }' "$run/frames.csv" || result=1
+        done >"$run/frame-summary.txt"
     else
         result=1
     fi
