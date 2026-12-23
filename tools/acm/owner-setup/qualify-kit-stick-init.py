@@ -17,13 +17,16 @@ def main():
     hook = (root / "opt/vf2/kit-opp-early.sh").read_text()
     with tempfile.TemporaryDirectory() as temporary:
         work = Path(temporary)
-        for case, expected_mode in (("r1b", "r1b"), ("ack", "kit-module"),
+        for case, expected_mode in (("r1b-no-dmesg", "r1b"), ("ack", "kit-module"),
                                     ("missing-rail", "kit-module"), ("timeout", "kit-stock"),
                                     ("refused", "kit-stock"), ("missing-module", "kit-stock"),
                                     ("control", "kit-stock-control")):
             sandbox = work / case
             policy = sandbox / "cpu0/cpufreq"
             policy.mkdir(parents=True)
+            (sandbox / "cmdline").write_text(
+                "ramfs rdinit=/init root=/dev/sda1\n" if case == "r1b-no-dmesg"
+                else "ramfs rdinit=/init\n")
             if case != "missing-rail":
                 (sandbox / "rail").write_text("1250000\n")
             if case != "missing-module":
@@ -47,16 +50,16 @@ def main():
             test_branch = test_branch.replace("/boot/vf2/runtime/kit_opp_actuator.ko", str(sandbox / "module"))
             test_branch = test_branch.replace("/boot/vf2/diag/skip-opp-module", str(sandbox / "no-module"))
             test_branch = test_branch.replace("/sys/devices/system/cpu", str(sandbox))
+            test_branch = test_branch.replace("/proc/cmdline", str(sandbox / "cmdline"))
             wrapper = r"""
 fake_bb() {
     case "$1" in
-        dmesg)
-            if [ "$CASE" = r1b ]; then
-                echo 'ARISC: 1344 MHz DVFS voltage overridden from 1460 to 1400 mV'
-            fi ;;
+        dmesg) return 1 ;;
+        sha256sum)
+            echo '01f2ab79bf7dac48c118de90b2cba62ffcc6aa81d61616a9d0c34fbfb355d877  /dev/nandc' ;;
         insmod)
             echo insmod >>"$ARTIFACTS/events"
-            if [ "$CASE" = r1b ]; then
+            if [ "$CASE" = r1b-no-dmesg ]; then
                 read -r governor <"$ARTIFACTS/cpu0/cpufreq/scaling_governor"
                 [ "$governor" = performance ] || echo errored >>"$ARTIFACTS/events"
                 return 1
@@ -82,7 +85,7 @@ BB=fake_bb
                             "sh", str(script)], check=True)
             events = sandbox / "events"
             expected_events = "" if case in ("control", "missing-module") else "insmod\n"
-            expected_max = "1200000" if case == "r1b" else "1344000"
+            expected_max = "1200000" if case == "r1b-no-dmesg" else "1344000"
             if ((sandbox / "cap").read_text().strip() != f"1344000 {expected_mode}" or
                     (events.read_text() if events.exists() else "") != expected_events or
                     (policy / "scaling_max_freq").read_text().strip() != expected_max or

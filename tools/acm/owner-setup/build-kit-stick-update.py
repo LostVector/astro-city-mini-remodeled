@@ -41,7 +41,16 @@ def patch_init(text):
 . /opt/vf2/kit-opp-early.sh
 opp_module=/boot/vf2/runtime/kit_opp_actuator.ko
 KIT_OPP_CAP=1344000
-if "$BB" dmesg | "$BB" grep -Fq 'ARISC: 1344 MHz DVFS voltage overridden from 1460 to 1400 mV'; then
+opp_nandc=
+read -r opp_cmdline </proc/cmdline || opp_cmdline=
+# The reviewed kit FEL loader omits root=/dev/sda1. Its live NANDC
+# can still contain R1b, so check the boot route before hashing the partition.
+case " $opp_cmdline " in
+    *" root=/dev/sda1 "*)
+        opp_nandc=$("$BB" sha256sum /dev/nandc) || opp_nandc=
+        opp_nandc=${opp_nandc%% *} ;;
+esac
+if [ "$opp_nandc" = 01f2ab79bf7dac48c118de90b2cba62ffcc6aa81d61616a9d0c34fbfb355d877 ]; then
     # R1b already committed its table at probe. The kit-only module must refuse.
     KIT_OPP_MODE=r1b
     if "$BB" insmod "$opp_module"; then
