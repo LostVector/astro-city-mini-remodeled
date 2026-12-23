@@ -222,6 +222,40 @@ static void draw_test_halt(void)
     }
 }
 
+#ifdef BOOTSTATUS_DIAG
+static void draw_test_text(const char *message, int top)
+{
+    static const char alphabet[] = " -ABCDEFGHIJKLMNOPQRSTUVWXYZ'";
+    static const unsigned short glyphs[] = {
+        000000, 000700, 025755, 065656, 074447, 065556, 074647, 074644,
+        074557, 055755, 072227, 071157, 055655, 044447, 057555, 057755,
+        075557, 075744, 075573, 075655, 074717, 072222, 055557, 055552,
+        055575, 055255, 055222, 071247, 022000,
+    };
+
+    const int scale = 3;
+    unsigned length = 0;
+    while (message[length]) ++length;
+    const int left = (800 - (length * 4 - 1) * scale) / 2;
+
+    for (unsigned i = 0; i < length; ++i) {
+        unsigned index = 0;
+        while (alphabet[index] && alphabet[index] != message[i])
+            ++index;
+        if (!alphabet[index])
+            continue;
+        for (int y = 0; y < 5; ++y)
+            for (int x = 0; x < 3; ++x)
+                if (glyphs[index] & (1u << ((4 - y) * 3 + 2 - x)))
+                    for (int dy = 0; dy < scale; ++dy)
+                        for (int dx = 0; dx < scale; ++dx)
+                            blend_pixel(left + (i * 4 + x) * scale + dx,
+                                        top + y * scale + dy, 0xffffff, 255);
+    }
+}
+
+#endif
+
 static void draw(const char *phase, int fill)
 {
     const struct mask *fg = &startup_fg;
@@ -242,6 +276,14 @@ static void draw(const char *phase, int fill)
         copy_strip();
         return;
     }
+#ifdef BOOTSTATUS_DIAG
+    if (s_eq(phase, "diag")) {
+        draw_test_text("DIAGNOSTIC RUNNING", 393);
+        draw_test_text("DON'T TOUCH CONTROLS", 414);
+        copy_strip();
+        return;
+    }
+#endif
     draw_mask(shadow, 0x131124);
     draw_mask(fg, 0xffffff);
     if (fill >= 0) {
