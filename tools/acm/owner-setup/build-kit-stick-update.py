@@ -13,7 +13,12 @@ OLD = {
     "vf2/runtime/kit_opp_actuator.ko": "-",
 }
 INIT = "f6ee961632dcb29fd3405790dbbb63ee32b388770706ffaa5ce06e58b56488d8"
-MODULE = "0a28ccba17f5a446caf94f825748e57fa948216b2a6fa3d6b05b87816b652bf3"
+MODULE = "e6434de399b27af773b542a9000c983beb27550d1534c09a9a5cfa9456f2a700"
+INSTALLED_DIAGNOSTIC = {
+    "boot/batocera": "b6c03b8169bb27b84d03c6989c22ffaccce5422cf50f0d1ff13a166ea197c536",
+    "vf2/runtime/run-overlay-game": "95b340f8be0806de500ed21cf82d120a11614da12e6c9945e5e591ff7eff2ef1",
+    "vf2/runtime/kit_opp_actuator.ko": "0a28ccba17f5a446caf94f825748e57fa948216b2a6fa3d6b05b87816b652bf3",
+}
 
 
 def digest(path):
@@ -35,29 +40,30 @@ def patch_init(text):
     text = replace_once(text, "boot_mode=$(choose_boot_mode)", r"""boot_mode=$(choose_boot_mode)
 . /opt/vf2/kit-opp-early.sh
 opp_module=/boot/vf2/runtime/kit_opp_actuator.ko
+KIT_OPP_CAP=1344000
 if "$BB" dmesg | "$BB" grep -Fq 'ARISC: 1344 MHz DVFS voltage overridden from 1460 to 1400 mV'; then
     # R1b already committed its table at probe. The kit-only module must refuse.
+    KIT_OPP_MODE=r1b
     if "$BB" insmod "$opp_module"; then
-        echo 'VF2: unexpected kit module acceptance on R1b; retaining stock cap'
-        KIT_OPP_CAP=1200000
+        echo 'VF2: unexpected kit module acceptance on R1b; check the observed rail'
     else
-        KIT_OPP_CAP=1344000
         echo 'VF2: R1b probe-time 1400 mV table retained'
     fi
 else
-    KIT_OPP_CAP=1200000
-    if ! kit_opp_prepare "$opp_module" "$BB"; then
-        echo 'VF2: kit OPP setup failed; retaining 1200 MHz'
+    if ! kit_opp_prepare "$opp_module" "$BB" /boot/vf2/diag/skip-opp-module; then
+        echo 'VF2: kit OPP setup incomplete; requesting the kit frequency cap'
     fi
     for cpu in 0 1 2 3; do
         opp_policy=/sys/devices/system/cpu/cpu$cpu/cpufreq
         [ -e "$opp_policy/scaling_max_freq" ] || continue
-        printf '%s\n' 1200000 >"$opp_policy/scaling_max_freq"
+        printf '%s\n' 1344000 >"$opp_policy/scaling_max_freq"
         printf '%s\n' performance >"$opp_policy/scaling_governor"
     done
 fi""")
     text = replace_once(text, "    # Flush here, while /proc", r"""    printf '%s\n' "$KIT_OPP_CAP" >/newroot/etc/vf2-opp-cap ||
         fail "cannot publish operating-point cap"
+    printf '%s\n' "$KIT_OPP_MODE" >/newroot/etc/vf2-opp-mode ||
+        fail "cannot publish operating-point mode"
     # Flush here, while /proc""")
     return replace_once(text, "echo 1344000 >/sys/devices/", "echo \"$KIT_OPP_CAP\" >/sys/devices/")
 
@@ -96,10 +102,23 @@ fi""")
     export VF2_STOCK_HOST=1""")
 
 
+def add_receipt_mode(text):
+    return replace_once(text, "receipt_name=vf2-opp.log", """if [ -r /etc/vf2-opp-mode ]; then
+    read -r opp_mode </etc/vf2-opp-mode || opp_mode=unknown
+    receipt="$receipt; mode=$opp_mode"
+    case "$opp_mode" in
+        kit-stock|kit-stock-control)
+            receipt="$receipt; 1344 MHz at kit 1.46 V (module not applied)" ;;
+    esac
+fi
+receipt_name=vf2-opp.log""")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("squashfs", "launcher", "actuator", "output"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--installed-diagnostic-launcher", type=Path)
     args = parser.parse_args()
     try:
         require_hash(args.squashfs, OLD["boot/batocera"])
@@ -112,7 +131,15 @@ def main():
             require_hash(init, INIT)
             init.write_text(patch_init(init.read_text(encoding="utf-8")), encoding="utf-8")
             shutil.copyfile(Path(__file__).with_name("kit-opp-early.sh"), root / "opt/vf2/kit-opp-early.sh")
-            launcher = patch_launcher(args.launcher.read_text(encoding="utf-8"))
+            old = OLD
+            if args.installed_diagnostic_launcher:
+                require_hash(args.installed_diagnostic_launcher,
+                             INSTALLED_DIAGNOSTIC["vf2/runtime/run-overlay-game"])
+                launcher = args.installed_diagnostic_launcher.read_text(encoding="utf-8")
+                old = INSTALLED_DIAGNOSTIC
+            else:
+                launcher = patch_launcher(args.launcher.read_text(encoding="utf-8"))
+            launcher = add_receipt_mode(launcher)
             args.output.mkdir()
             update = args.output / "stick-update"
             (update / "boot").mkdir(parents=True)
@@ -126,8 +153,8 @@ def main():
             shutil.copyfile(args.actuator, update / "vf2/runtime/kit_opp_actuator.ko")
             with (args.output / "stick-update-manifest.tsv").open("x", encoding="utf-8") as manifest:
                 manifest.write("path\tarchived_old_sha256\tnew_sha256\n")
-                for name, old in OLD.items():
-                    manifest.write(f"{name}\t{old}\t{digest(update / name)}\n")
+                for name, expected in old.items():
+                    manifest.write(f"{name}\t{expected}\t{digest(update / name)}\n")
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{error}\n")
 

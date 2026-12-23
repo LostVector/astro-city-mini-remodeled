@@ -29,15 +29,20 @@ static int __init kit_opp_actuator_init(void)
         return -ENODEV;
     }
 
+    /* Keep these as indirect calls. GCC 4.9 folded away this path with
+     * the original constant-address casts. */
     kit_apply_row(&state,
-                  (void *)kit_identity[1].address,
-                  (void *)kit_identity[2].address,
-                  (void *)kit_identity[3].address);
+                  (struct kit_arisc_frame *(*)(unsigned int))
+                  ACCESS_ONCE(kit_identity[1].address),
+                  (int (*)(struct kit_arisc_frame *, unsigned int))
+                  ACCESS_ONCE(kit_identity[2].address),
+                  (void (*)(struct kit_arisc_frame *))
+                  ACCESS_ONCE(kit_identity[3].address));
     result = state;
     if (state == KIT_ROW_APPLIED)
         pr_info("kit-opp-actuator: ARISC acknowledged row 1\n");
     else
-        pr_warn("kit-opp-actuator: update failed; keep 1200 MHz for this boot\n");
+        pr_warn("kit-opp-actuator: row update not confirmed; no retry this boot\n");
 
     /* Remain loaded even on error, so the update cannot be repeated. */
     return 0;

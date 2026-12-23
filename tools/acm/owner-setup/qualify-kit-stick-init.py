@@ -17,14 +17,19 @@ def main():
     hook = (root / "opt/vf2/kit-opp-early.sh").read_text()
     with tempfile.TemporaryDirectory() as temporary:
         work = Path(temporary)
-        for case, expected in (("r1b", "1344000"), ("ack", "1344000"),
-                               ("missing-rail", "1344000"), ("timeout", "1200000")):
+        for case, expected_mode in (("r1b", "r1b"), ("ack", "kit-module"),
+                                    ("missing-rail", "kit-module"), ("timeout", "kit-stock"),
+                                    ("refused", "kit-stock"), ("missing-module", "kit-stock"),
+                                    ("control", "kit-stock-control")):
             sandbox = work / case
             policy = sandbox / "cpu0/cpufreq"
             policy.mkdir(parents=True)
             if case != "missing-rail":
                 (sandbox / "rail").write_text("1250000\n")
-            (sandbox / "module").touch()
+            if case != "missing-module":
+                (sandbox / "module").touch()
+            if case == "control":
+                (sandbox / "no-module").touch()
             for name, value in {
                 "scaling_cur_freq": "1200000",
                 "scaling_governor": "performance",
@@ -40,6 +45,7 @@ def main():
             (sandbox / "hook").write_text(test_hook)
             test_branch = branch.replace("/opt/vf2/kit-opp-early.sh", str(sandbox / "hook"))
             test_branch = test_branch.replace("/boot/vf2/runtime/kit_opp_actuator.ko", str(sandbox / "module"))
+            test_branch = test_branch.replace("/boot/vf2/diag/skip-opp-module", str(sandbox / "no-module"))
             test_branch = test_branch.replace("/sys/devices/system/cpu", str(sandbox))
             wrapper = r"""
 fake_bb() {
@@ -61,6 +67,7 @@ fake_bb() {
             done
             read -r governor <"$ARTIFACTS/cpu0/cpufreq/scaling_governor"
             [ "$governor" = userspace ] || echo errored >>"$ARTIFACTS/events"
+            if [ "$CASE" = refused ]; then return 1; fi
             if [ "$CASE" != timeout ]; then echo 1; else echo 2; fi >"$ARTIFACTS/result" ;;
         grep) shift; /bin/grep "$@" ;;
         *) return 1 ;;
@@ -70,14 +77,18 @@ BB=fake_bb
 """
             script = sandbox / "fixture"
             script.write_text(f"CASE={case}\nARTIFACTS={sandbox}\n" + wrapper + test_branch +
-                              '\nprintf "%s\\n" "$KIT_OPP_CAP" >"$ARTIFACTS/cap"\n')
+                              '\nprintf "%s %s\\n" "$KIT_OPP_CAP" "$KIT_OPP_MODE" >"$ARTIFACTS/cap"\n')
             subprocess.run(["qemu-arm-static", "-L", str(root), str(root / "bin/busybox"),
                             "sh", str(script)], check=True)
-            if ((sandbox / "cap").read_text().strip() != expected or
-                    (sandbox / "events").read_text() != "insmod\n" or
+            events = sandbox / "events"
+            expected_events = "" if case in ("control", "missing-module") else "insmod\n"
+            expected_max = "1200000" if case == "r1b" else "1344000"
+            if ((sandbox / "cap").read_text().strip() != f"1344000 {expected_mode}" or
+                    (events.read_text() if events.exists() else "") != expected_events or
+                    (policy / "scaling_max_freq").read_text().strip() != expected_max or
                     (policy / "scaling_min_freq").read_text().strip() != "120000"):
                 raise ValueError(f"unexpected cap or initialization sequence in {case}")
-            print(f"{case}: selected {expected} kHz")
+            print(f"{case}: selected 1344000 kHz, mode {expected_mode}")
 
 
 if __name__ == "__main__":
