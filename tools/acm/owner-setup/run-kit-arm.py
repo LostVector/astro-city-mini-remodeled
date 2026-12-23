@@ -62,7 +62,7 @@ def main():
                 child = subprocess.Popen([str(helper)], cwd=helper.parent,
                                          stdout=helper_log, stderr=subprocess.STDOUT,
                                          creationflags=subprocess.CREATE_NO_WINDOW)
-                log(f"Handshake listener started (PID {child.pid}); connect the PC end now")
+                log(f"Handshake listener started (PID {child.pid}); connect the PC end to cold-power the Mini now (switch ON, previously unpowered)")
                 try:
                     deadline = time.monotonic() + 120
                     while not present():
