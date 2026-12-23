@@ -6,9 +6,9 @@ import sys
 from pathlib import Path
 
 from setup_image import acmimg, persistent_kernel, validate_kit
+from prepare_kit_inputs import RAMDISKS
 
 
-RAMDISK_SHA = "8fe094daa0f013d8d9f38277e3397f1210250f3363e792740ac7f7244b7a8081"
 MEMBOOT_SHA = "5f2124b3ad1daf2f3335c4c6c76731a8f1baf236db5d988cf87f84dbae19256f"
 FEL_SHA = "626a16c6fa8ff9638a52222452d7bed7f5922537f530494be4ba0845bca23203"
 
@@ -36,7 +36,7 @@ def main():
             str(fel): checked(fel, FEL_SHA),
             str(bootstrap): acmimg.sha256(bootstrap.read_bytes()),
             str(memboot): checked(memboot, MEMBOOT_SHA),
-            str(ramdisk): checked(ramdisk, RAMDISK_SHA),
+            str(ramdisk): checked(ramdisk, RAMDISKS.get(ramdisk.name)),
         }
         image = acmimg.parse_uimage(ramdisk.read_bytes(), "RAM-test initramfs")
         if image["type"] != 3 or image["comp"] != 0 or not image["header_crc_ok"]:

@@ -222,15 +222,16 @@ static void draw_test_halt(void)
     }
 }
 
-#ifdef BOOTSTATUS_DIAG
+#if defined(BOOTSTATUS_DIAG) || defined(BOOTSTATUS_MAINT)
 static void draw_test_text(const char *message, int top)
 {
-    static const char alphabet[] = " -ABCDEFGHIJKLMNOPQRSTUVWXYZ'";
+    static const char alphabet[] = " -ABCDEFGHIJKLMNOPQRSTUVWXYZ'0123456789";
     static const unsigned short glyphs[] = {
         000000, 000700, 025755, 065656, 074447, 065556, 074647, 074644,
         074557, 055755, 072227, 071157, 055655, 044447, 057555, 057755,
         075557, 075744, 075573, 075655, 074717, 072222, 055557, 055552,
         055575, 055255, 055222, 071247, 022000,
+        075557, 026227, 071747, 071717, 055711, 074717, 074757, 071111, 075757, 075717,
     };
 
     const int scale = 3;
@@ -280,6 +281,28 @@ static void draw(const char *phase, int fill)
     if (s_eq(phase, "diag")) {
         draw_test_text("DIAGNOSTIC RUNNING", 393);
         draw_test_text("DON'T TOUCH CONTROLS", 414);
+        copy_strip();
+        return;
+    }
+#endif
+#ifdef BOOTSTATUS_MAINT
+    const char *label = 0;
+    if (s_eq(phase, "maint-dump")) label = "BACKING UP NAND";
+    else if (s_eq(phase, "maint-verify")) label = "VERIFYING BACKUP";
+    else if (s_eq(phase, "maint-write-c")) label = "WRITING NAND C";
+    else if (s_eq(phase, "maint-write-b")) label = "WRITING NAND B";
+    else if (s_eq(phase, "maint-done")) label = "DONE - SWITCH OFF";
+    if (label) {
+        draw_test_text(label, 400);
+        copy_strip();
+        return;
+    }
+    if (phase[0] == 'e' && phase[1] == 'r' && phase[2] == 'r' && phase[3] == '-') {
+        char error[] = "FAILED - CODE 00";
+        error[14] = phase[4];
+        error[15] = phase[5];
+        draw_test_text(error, 393);
+        draw_test_text("SWITCH OFF", 414);
         copy_strip();
         return;
     }

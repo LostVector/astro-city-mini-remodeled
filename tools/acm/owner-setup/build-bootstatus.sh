@@ -5,7 +5,11 @@ if [ "${1:-}" = --diag ]; then
     diagnostic=-DBOOTSTATUS_DIAG
     shift
 fi
-[ "$#" -eq 1 ] || { echo "Usage: $0 [--diag] <output-directory>" >&2; exit 2; }
+if [ "${1:-}" = --maint ]; then
+    diagnostic=-DBOOTSTATUS_MAINT
+    shift
+fi
+[ "$#" -eq 1 ] || { echo "Usage: $0 [--diag|--maint] <output-directory>" >&2; exit 2; }
 source=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$1"
 out=$(cd "$1" && pwd)

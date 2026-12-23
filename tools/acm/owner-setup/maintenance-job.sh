@@ -1,0 +1,127 @@
+#!/bin/busybox sh
+# Run one job. The boot wrapper selects cabinet mode; tests use the fixture backend.
+set -eu
+images=$1
+maint=$2
+install=$3
+busybox=${ACM_FIXTURE_BUSYBOX:-/bin/busybox}
+bb() {
+    if [ -n "${ACM_FIXTURE_QEMU:-}" ]; then "$ACM_FIXTURE_QEMU" "$busybox" "$@"
+    else "$busybox" "$@"
+    fi
+}
+status() { printf '%s 0\n' "$1" >"${ACM_MAINT_STATE:-/bootstatus.state}"; }
+digest() {
+    local output
+    output=$(bb sha256sum "$1") || return 1
+    printf '%s\n' "${output%% *}"
+}
+plain() { [ -f "$1" ] && [ ! -L "$1" ]; }
+verify() {
+    local pass actual
+    for pass in 1 2; do
+        adapter_flush "$1" && actual=$(digest "$1") || return 1
+        printf 'readback %s %s %s\n' "$pass" "$actual" "$1"
+        [ "$actual" = "$2" ] || return 1
+    done
+}
+
+parts='nanda nandb nandc nandd nande nandf nandg'
+job=$install
+. "${ACM_DEVICE_ADAPTER:-/device-adapter.sh}"
+. "${ACM_MAINT_PINS:-/maintenance-pins.sh}"
+adapter_init || exit 10
+for part in $parts; do adapter_check "$(adapter_path "$part")" || exit 10; done
+plain "$maint/job" || exit 10
+action=$(bb cat "$maint/job")
+case "$action" in dump|restore-C|restore-B|install-checkpoint|install-resume) ;; *) exit 10 ;; esac
+[ ! -e "$maint/$action.log" ] || exit 11
+exec >>"$maint/$action.log" 2>&1
+trap 'rc=$?; trap - EXIT; printf "exit=%s\n" "$rc"; bb sync; exit "$rc"' EXIT
+printf 'action=%s\n' "$action"
+if [ "$adapter_mode" = cabinet ]; then bb cat /proc/cmdline; fi
+live_b=$(adapter_path nandb)
+live_c=$(adapter_path nandc)
+backup=$maint/dump
+
+if [ "$action" = dump ]; then
+    status maint-dump
+    [ "$(digest "$live_b")" = "$r1b_b" ] && [ "$(digest "$live_c")" = "$r1b_c" ] || exit 12
+    (umask 077; bb mkdir "$backup") || exit 14
+    for part in $parts; do
+        path=$(adapter_path "$part")
+        saved=$backup/$part.img
+        hash=$(digest "$path") &&
+            adapter_backup "$path" "$saved" &&
+            [ "$(adapter_size "$path")" = "$(bb wc -c <"$saved")" ] &&
+            verify "$saved" "$hash" || exit 14
+        printf '%s  %s.img\n' "$hash" "$part" >>"$backup/SHA256SUMS"
+    done
+    verify "$live_b" "$r1b_b" && verify "$live_c" "$r1b_c" || exit 14
+    exit 0
+fi
+
+# The PC independently verifies its copy, then writes the manifest hash to this
+# file while the Mini is off. The digest binds approval to this specific dump.
+status maint-verify
+plain "$maint/pc-verified" && plain "$backup/SHA256SUMS" || exit 14
+[ "$(bb cat "$maint/pc-verified")" = "$(digest "$backup/SHA256SUMS")" ] || exit 14
+for part in $parts; do
+    plain "$backup/$part.img" || exit 14
+    expected=$(bb awk -v file="$part.img" '$2 == file { print $1; n++ } END {exit n != 1}' "$backup/SHA256SUMS") || exit 14
+    [ "$(digest "$backup/$part.img")" = "$expected" ] || exit 14
+done
+[ "$(digest "$backup/nandb.img")" = "$r1b_b" ] &&
+    [ "$(digest "$backup/nandc.img")" = "$r1b_c" ] || exit 14
+
+case "$action" in
+    restore-C) part=nandc; before_b=$r1b_b; before_c=$r1b_c; target=$factory_c ;;
+    restore-B) part=nandb; before_b=$r1b_b; before_c=$factory_c; target=$factory_b ;;
+    install-checkpoint|install-resume)
+        for part in nandb nandc; do plain "$install/target/$part.img" || exit 13; done
+        [ "$(digest "$install/target/nandb.img")" = "$production_b" ] &&
+            [ "$(digest "$install/target/nandc.img")" = "$production_c" ] || exit 13
+        verify "$live_b" "$factory_b" || exit 12
+        if [ "$action" = install-checkpoint ]; then
+            verify "$live_c" "$factory_c" || exit 12
+            status maint-write-c
+            transaction=checkpoint
+        else
+            verify "$live_c" "$production_c" || exit 12
+            status maint-write-b
+            transaction=resume
+        fi
+        rc=0
+        bb sh "${ACM_INSTALL_SCRIPT:-/installer-init.sh}" "$images" "$install" "$transaction" || rc=$?
+        if [ "$transaction" = checkpoint ]; then
+            if [ "$rc" != 80 ]; then
+                [ "$rc" != 0 ] || exit 19
+                exit "$rc"
+            fi
+            verify "$live_b" "$factory_b" || exit 21
+        else
+            [ "$rc" = 0 ] || exit "$rc"
+            verify "$live_b" "$production_b" || exit 21
+        fi
+        verify "$live_c" "$production_c" || exit 21
+        exit 0
+        ;;
+esac
+
+source=$maint/factory/$part.img
+plain "$source" && [ "$(digest "$source")" = "$target" ] || exit 13
+verify "$live_b" "$before_b" && verify "$live_c" "$before_c" || exit 12
+status "maint-write-${part#nand}"
+printf 'write-intent %s %s\n' "$part" "$target"
+bb sync
+if ! adapter_write "$part" "$source" || ! verify "$(adapter_path "$part")" "$target"; then
+    printf 'rollback-intent %s\n' "$part"
+    bb sync
+    if adapter_write "$part" "$backup/$part.img" &&
+       verify "$live_b" "$before_b" && verify "$live_c" "$before_c"; then exit 20; fi
+    exit 21
+fi
+if [ "$part" = nandc ]; then verify "$live_b" "$before_b" || exit 21
+else verify "$live_c" "$before_c" || exit 21
+fi
+printf 'verified %s %s\n' "$part" "$target"

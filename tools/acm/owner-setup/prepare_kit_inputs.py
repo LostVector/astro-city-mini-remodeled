@@ -3,15 +3,25 @@ import hashlib
 from pathlib import Path
 
 
+RAMDISKS = {
+    "kit-halt-display-uramdisk": "8fe094daa0f013d8d9f38277e3397f1210250f3363e792740ac7f7244b7a8081",
+    "kit-maintenance-uramdisk": "18690e9205c3c16509578b695d5e1ac3e9fb58c46f4dff13b7652468ad8802b4",
+}
+
+
 def EXPECTED(manifest):
+    inputs = manifest["sha256"]
+    ramdisks = [Path(path).name for path in inputs if Path(path).name in RAMDISKS]
+    if len(ramdisks) != 1:
+        raise ValueError("expected exactly one pinned kit ramdisk")
+    ramdisk = ramdisks[0]
     expected = (
         ("sunxi-fel.exe", "626a16c6fa8ff9638a52222452d7bed7f5922537f530494be4ba0845bca23203"),
         ("fes1.bin", "c52453e318ba23dd0160059f1b7c9d2af5bbc1d5f5c2385d3bca3f3f73cbfdd8"),
         ("kit-persistent.uImage", "13286c3651b26ea2baad885ad7e6f56d748f117e8bb4aeee35556256c3f3dc60"),
-        ("kit-halt-display-uramdisk", "8fe094daa0f013d8d9f38277e3397f1210250f3363e792740ac7f7244b7a8081"),
+        (ramdisk, RAMDISKS[ramdisk]),
         ("u-boot-kit-nandargs.bin", "5f2124b3ad1daf2f3335c4c6c76731a8f1baf236db5d988cf87f84dbae19256f"),
     )
-    inputs = manifest["sha256"]
     paths = {}
     for name, digest in expected:
         matched = [Path(p) for p, h in inputs.items() if Path(p).name == name and h == digest]
