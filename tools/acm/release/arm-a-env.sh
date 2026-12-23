@@ -115,3 +115,7 @@ export VF2_TILE_CLIENT_VERTICES='1'
 export VF2_MALI_WORKER_FIFO6='1'
 export VF2_PCM_FORWARD_WRAP='1'
 unset VF2_WAKE_ON_PUBLICATION
+
+# Use the qualified tick-present path and 1 ms pacing spin.
+export VF2_PRESENT_AT_TICK='1'
+export VF2_PACE_SPIN_US='1000'
