@@ -54,6 +54,7 @@ replay() {
     if [ -s "$run/frames.csv" ]; then
         "$bb" awk -F, '
             NR == 1 { for (j=1;j<=NF;j++) if ($j=="swap_end_ns") s=j; next }
+            $1 != 2102 + NR { bad_ticks=1 }
             s && $s+0>0 {
                 presents++
                 if (previous && $s+0>previous) {
@@ -71,7 +72,9 @@ replay() {
                     values[j+1]=v
                 }
                 printf "ticks=%d presents=%d intervals=%d deadline_ms=%.6f missed=%d\n",NR-1,presents,n,1000/57.52,missed
-                if (!n || NR!=270) exit 1
+                # The replay loads tick 2100 and the release warms up three
+                # ticks internally. Trace rows cover ticks 2104 through 2369.
+                if (!n || bad_ticks || NR!=267) exit 1
                 printf "mean_ms=%.6f p95_ms=%.6f p99_ms=%.6f max_ms=%.6f\n",sum/n,values[int((95*n+99)/100)],values[int((99*n+99)/100)],values[n]
             }' "$run/frames.csv" >"$run/frame-summary.txt" || result=1
     else
@@ -84,6 +87,10 @@ warn_screen
 "$bb" cat /proc/cmdline >"$ram/cmdline.txt"
 "$bb" cat /proc/version >"$ram/kernel-version.txt"
 "$bb" cat /etc/vf2-opp-cap >"$ram/opp-cap.txt" 2>/dev/null || :
+"$bb" sha256sum "$runtime/run-overlay-game" "$runtime/vf2-acm" \
+    "$runtime/env.sh" "$runtime/profile.sh" "$runtime/clock-watch" \
+    "$runtime/lcd-guardian" "$runtime/mbus-guardian" "$runtime/lcd-pace.so" \
+    "$runtime/sim-affinity.so" >"$ram/runtime.sha256" 2>"$ram/runtime-hash-errors.txt" || :
 status=0
 for pass in 1 2; do
     "$bb" sha256sum /dev/nandb /dev/nandc >"$ram/nand-$pass.sha256" || status=1
