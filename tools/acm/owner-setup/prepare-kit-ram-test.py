@@ -8,8 +8,8 @@ from pathlib import Path
 from setup_image import acmimg, persistent_kernel, validate_kit
 
 
-RAMDISK_SHA = "d70bc34a1eef8d45c06db581c5d7328f584c5457ab030d04575679bb77e2d08d"
-MEMBOOT_SHA = "425f5f15dee05516e30e10eeddb19e43f81387186ac830633d1da2518dfc1e96"
+RAMDISK_SHA = "8fe094daa0f013d8d9f38277e3397f1210250f3363e792740ac7f7244b7a8081"
+MEMBOOT_SHA = "5f2124b3ad1daf2f3335c4c6c76731a8f1baf236db5d988cf87f84dbae19256f"
 FEL_SHA = "626a16c6fa8ff9638a52222452d7bed7f5922537f530494be4ba0845bca23203"
 
 

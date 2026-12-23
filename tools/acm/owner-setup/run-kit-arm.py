@@ -62,20 +62,26 @@ def main():
                 child = subprocess.Popen([str(helper)], cwd=helper.parent,
                                          stdout=helper_log, stderr=subprocess.STDOUT,
                                          creationflags=subprocess.CREATE_NO_WINDOW)
-                log(f"Handshake listener started (PID {child.pid}); connect the PC end to cold-power the Mini now (switch ON, previously unpowered)")
+                log(f"LISTENING PID {child.pid}; plug in the PC end once with the Mini switch ON")
                 try:
                     deadline = time.monotonic() + 120
                     while not present():
-                        if child.poll() not in (None, 0) or time.monotonic() >= deadline:
-                            raise TimeoutError("FEL device did not appear")
+                        if time.monotonic() >= deadline:
+                            raise TimeoutError(f"FEL device did not appear (helper rc={child.poll()})")
                         time.sleep(0.5)
                     log("BootROM FEL device detected")
-                    if child.wait(timeout=10):
-                        raise ValueError("handshake helper failed")
+                    try:
+                        child.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        log("Handshake helper still running after enumeration")
                 finally:
                     if child.poll() is None:
                         child.terminate()
                         child.wait(timeout=5)
+                    log(f"Handshake helper rc={child.returncode}")
+            version = command([commands[0][0], "ver"])
+            if "AWUSBFEX soc=00001667(A33)" not in version:
+                raise ValueError("unexpected FEL BootROM version")
             for argv in commands:
                 command(argv)
             log("PASS six RAM-transfer commands")

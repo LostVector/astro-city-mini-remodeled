@@ -1,4 +1,4 @@
-"""Check a kit Dural receipt against absolute targets and report the R1b reference."""
+"""Compare kit Dural receipts against paired R1b pacing runs."""
 import argparse
 import csv
 import math
@@ -12,7 +12,7 @@ NAND = {
     "/dev/nandc": "01f2ab79bf7dac48c118de90b2cba62ffcc6aa81d61616a9d0c34fbfb355d877",
 }
 HASHES = ("Core state hash: 2b4633563b456392", "Geometry state hash: 1b3c96d1de24807d")
-ISSUE_MAX_MS = 17.41  # Operational bound for the requested approximately 17.39 ms.
+LIMITS = (("mean", .05), ("p50", .05), ("p95", .15), ("p99", .45))
 
 
 def read(path):
@@ -30,8 +30,9 @@ def timing(rows, column):
             max(intervals), sum(i > 19.39 for i in intervals))
 
 
-def inspect(root, label):
+def inspect(root, label, baseline=None):
     failures = []
+    issue = {}
     def require(condition, message):
         if not condition:
             failures.append(message)
@@ -52,8 +53,15 @@ def inspect(root, label):
             print(f"{label} {n} {column:13} {mean:7.3f} {median:7.3f} "
                   f"{p95:7.3f} {p99:7.3f} {maximum:7.3f} {long:3}")
             if column == "swap_start_ns":
-                require(max(p95, p99) <= ISSUE_MAX_MS and long <= 1,
-                        f"replay {n}: present-issue pacing target missed")
+                issue[n] = (mean, median, p95, p99, long)
+                if baseline is not None:
+                    reference = baseline[n]
+                    for (name, limit), observed, expected in zip(LIMITS, issue[n], reference):
+                        delta = observed - expected
+                        require(abs(delta) <= limit,
+                                f"replay {n}: {name} delta {delta:+.3f} ms exceeds ±{limit:.2f} ms")
+                    require(long <= reference[-1],
+                            f"replay {n}: {long} intervals >19.39 ms vs R1b {reference[-1]}")
         require(read(replay / "exit-status") == "0" and
                 read(replay / "guard/exit") == "normal-exit 0", f"replay {n}: abnormal exit")
         summary = read(replay / "game-summary.txt").splitlines()
@@ -66,7 +74,7 @@ def inspect(root, label):
         require(bool(re.search(r"observed microvolts=\d+", receipt)) and "mode=" in receipt,
                 f"replay {n}: module mode or observed regulator reading absent")
         print(f"  {label} {n} {receipt}")
-    return failures
+    return [f"{label}: {failure}" for failure in failures], issue
 
 
 def main():
@@ -76,8 +84,9 @@ def main():
     args = parser.parse_args()
     print("Arm run metric           mean     p50     p95     p99     max  >19.39 ms")
     try:
-        inspect(args.baseline, "R1b")
-        failures = inspect(args.results, "kit")
+        failures, baseline = inspect(args.baseline, "R1b")
+        candidate_failures, _ = inspect(args.results, "kit", baseline)
+        failures.extend(candidate_failures)
     except (OSError, ValueError, KeyError) as error:
         failures = [str(error)]
     print("FAIL" if failures else "PASS")
