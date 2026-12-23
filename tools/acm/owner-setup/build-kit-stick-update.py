@@ -69,23 +69,28 @@ if [ -r /etc/vf2-opp-cap ]; then
     read -r opp_cap </etc/vf2-opp-cap || exit 68
 fi
 case "$opp_cap" in
-    1200000) opp_uv=1320000 ;;
-    1344000) opp_uv=1400000 ;;
+    1200000|1344000) ;;
     *) exit 68 ;;
 esac""")
     text = replace_once(text, '"$job/pid" 0 1344000 -1 -1 &', '"$job/pid" 0 "$opp_cap" -1 -1 &')
     text = replace_once(
-        text, "',active,[0-9]*,1344000,1344000,1344000,1344000,1344000,[^,]*,0$'",
-        '",active,[0-9]*,$opp_cap,$opp_cap,$opp_cap,$opp_cap,$opp_cap,$opp_uv,0$"')
+        text,
+        """    if "$bb" grep -q ',active,[0-9]*,1344000,1344000,1344000,1344000,1344000,[^,]*,0$' "$job/thermal" 2>/dev/null; then active=1; break; fi""",
+        """    if active=$("$bb" grep -m 1 ",active,[0-9]*,$opp_cap,$opp_cap,$opp_cap,$opp_cap,$opp_cap,[^,]*,0$" "$job/thermal" 2>/dev/null); then break; fi""")
     text = replace_once(text, '[ -n "$active" ] || exit 68', r"""[ -n "$active" ] || exit 68
+opp_uv=${active%,*}
+opp_uv=${opp_uv##*,}
+receipt="$overlay_name clock cap: $opp_cap kHz; observed microvolts=${opp_uv:-unavailable}"
+receipt_name=vf2-opp.log
 if [ "$opp_cap" = 1200000 ]; then
-    receipt="$overlay_name stock-clock fallback: 1200 MHz / 1320 mV (VF2 uses adaptive frame skip)"
-    printf '%s\n' "$receipt" >&2
-    printf '%s\n' "$receipt" >"$job/opp-receipt"
-    if [ -n "$(overlay_usb_device)" ]; then
-        overlay_usb_write log "$bb" cp "$job/opp-receipt" /mnt/vf2/vf2-opp-fallback.log ||
-            printf '%s\n' 'Could not flush stock-clock fallback receipt' >&2
-    fi
+    receipt="$receipt; stock-clock fallback (VF2 uses adaptive frame skip)"
+    receipt_name=vf2-opp-fallback.log
+fi
+printf '%s\n' "$receipt" >&2
+printf '%s\n' "$receipt" >"$job/opp-receipt"
+if [ -n "$(overlay_usb_device)" ]; then
+    overlay_usb_write log "$bb" cp "$job/opp-receipt" "/mnt/vf2/$receipt_name" ||
+        printf '%s\n' 'Could not flush operating-point receipt' >&2
 fi""")
     return replace_once(text, '    export VF2_STOCK_HOST=1', """    if [ "$opp_cap" = 1200000 ]; then export VF2_FRAMESKIP=1; fi
     export VF2_STOCK_HOST=1""")

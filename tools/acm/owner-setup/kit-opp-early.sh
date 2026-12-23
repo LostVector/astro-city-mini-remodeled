@@ -13,13 +13,17 @@ kit_opp_prepare() {
         printf '%s\n' 1200000 >"$kit_policy/scaling_max_freq" &&
         printf '%s\n' 1200000 >"$kit_policy/scaling_setspeed" || return 1
     read -r kit_frequency <"$kit_policy/scaling_cur_freq" || return 1
-    read -r kit_voltage <"$kit_rail" || return 1
-    [ "$kit_frequency" = 1200000 ] && [ "$kit_voltage" = 1320000 ] || return 1
+    [ "$kit_frequency" = 1200000 ] || return 1
+    kit_voltage=unavailable
+    if [ -r "$kit_rail" ]; then
+        read -r kit_voltage <"$kit_rail" || kit_voltage=unavailable
+    fi
+    printf 'owner kit: parked at 1200 MHz; observed microvolts=%s\n' "$kit_voltage"
 
     if [ -r "$1" ] && "$2" insmod "$1" &&
         read -r kit_row_result <"$kit_result" && [ "$kit_row_result" = 1 ]; then
         KIT_OPP_CAP=1344000
-        printf '%s\n' 'owner kit: ARISC row accepted; boosted guard must verify 1.40 V'
+        printf '%s\n' 'owner kit: ARISC row accepted; boosted guard will verify frequency and cooling'
     else
         printf '%s\n' 'owner kit: ARISC update unavailable; 1200 MHz for this boot'
     fi
