@@ -180,33 +180,6 @@ static void bar(int end, unsigned alpha)
     }
 }
 
-static void draw_test_halt(void)
-{
-    static const char alphabet[] = " -ACDEFHIKLNOSTU";
-    static const unsigned short glyphs[] = {
-        000000, 000700, 025755, 074447, 065556, 074647, 074644, 055755,
-        072227, 055655, 044447, 057755, 075557, 074717, 072222, 055557,
-    };
-    static const char message[] = "STICK NOT FOUND - TEST HALTED";
-    const int scale = 3;
-    const int left = (800 - ((sizeof(message) - 1) * 4 - 1) * scale) / 2;
-
-    for (unsigned i = 0; i < sizeof(message) - 1; ++i) {
-        unsigned index = 0;
-        while (alphabet[index] && alphabet[index] != message[i])
-            ++index;
-        if (!alphabet[index])
-            continue;
-        for (int y = 0; y < 5; ++y)
-            for (int x = 0; x < 3; ++x)
-                if (glyphs[index] & (1u << ((4 - y) * 3 + 2 - x)))
-                    for (int dy = 0; dy < scale; ++dy)
-                        for (int dx = 0; dx < scale; ++dx)
-                            blend_pixel(left + (i * 4 + x) * scale + dx,
-                                        406 + y * scale + dy, 0xffffff, 255);
-    }
-}
-
 static void draw(const char *phase, int fill)
 {
     const struct mask *fg = &startup_fg;
@@ -223,11 +196,6 @@ static void draw(const char *phase, int fill)
             canvas[y][x] = (u32)rgb[0] << 16 | (u32)rgb[1] << 8 | rgb[2];
             rgb += 3;
         }
-    }
-    if (s_eq(phase, "test-halt")) {
-        draw_test_halt();
-        copy_strip();
-        return;
     }
     draw_mask(shadow, 0x131124);
     draw_mask(fg, 0xffffff);
@@ -661,7 +629,7 @@ static int run(const char *state_path, int flip)
     if (!fb_open(flip))
         return 0;
 
-    /* 450 polls ???????????? 100 ms gives a 45 s backstop. */
+    /* 450 polls Ãƒâ€” 100 ms gives a 45 s backstop. */
     for (iter = 0; iter < 450; iter++) {
         char buf[96];
         int up;

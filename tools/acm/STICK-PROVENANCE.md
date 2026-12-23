@@ -71,3 +71,9 @@ These are the members of the archived `boot/batocera` squashfs listed above. Kit
 | `/opt/vf2/vf2-acm` | `97cdff23367f72301ee18ec5d6c106fed1879d60a397d62854c156098f7973f8` | UNCOMMITTED exact build provenance for the fallback frontend inside this archive. |
 
 The `a743bd7` install binaries include the save-window fix now at `d3658c3`. The LCD guardian, preload and three launcher scripts were installed together from the historical `b797374` artifacts, whose source is now at `34cf3d9`.
+
+## Owner-setup stick staging
+
+The owner update's boot/batocera is a repack of the SHA-256-pinned R315 boot/batocera archive above. [The committed patch recipe](owner-setup/build-kit-stick-update.py) extracts it, verifies the exact upstream init blob, applies the owner cap initialization, adds the committed early hook, and repacks with XZ. The remaining squashfs content is inherited from the archive and retains the provenance limits in the table above.
+
+The recipe accepts the exact fork/main tools/acm/usb-boot/run-overlay-game blob at 5303b55, SHA-256 83af35227ec40d6b0a9a09a3c322e886fecb215ba28a8606163a972ea09101ca. Its launcher delta covers cap selection, frequency and cooling checks, voltage telemetry, the fallback receipt and VF2 adaptive frame skip. The generated TSV records the archived old and staged new hashes of every updated file. Compare the old squashfs hash to the physical stick before copying.

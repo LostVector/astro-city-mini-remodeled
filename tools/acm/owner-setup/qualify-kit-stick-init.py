@@ -17,11 +17,13 @@ def main():
     hook = (root / "opt/vf2/kit-opp-early.sh").read_text()
     with tempfile.TemporaryDirectory() as temporary:
         work = Path(temporary)
-        for case, expected in (("r1b", "1344000"), ("ack", "1344000"), ("timeout", "1200000")):
+        for case, expected in (("r1b", "1344000"), ("ack", "1344000"),
+                               ("missing-rail", "1344000"), ("timeout", "1200000")):
             sandbox = work / case
             policy = sandbox / "cpu0/cpufreq"
             policy.mkdir(parents=True)
-            (sandbox / "rail").write_text("1320000\n")
+            if case != "missing-rail":
+                (sandbox / "rail").write_text("1250000\n")
             (sandbox / "module").touch()
             for name, value in {
                 "scaling_cur_freq": "1200000",
@@ -59,7 +61,7 @@ fake_bb() {
             done
             read -r governor <"$ARTIFACTS/cpu0/cpufreq/scaling_governor"
             [ "$governor" = userspace ] || echo errored >>"$ARTIFACTS/events"
-            if [ "$CASE" = ack ]; then echo 1; else echo 2; fi >"$ARTIFACTS/result" ;;
+            if [ "$CASE" != timeout ]; then echo 1; else echo 2; fi >"$ARTIFACTS/result" ;;
         grep) shift; /bin/grep "$@" ;;
         *) return 1 ;;
     esac
