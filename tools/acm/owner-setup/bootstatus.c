@@ -286,12 +286,13 @@ struct maint_piece {
 
 static int maintenance_minutes, maintenance_active;
 static int maintenance_center = PANEL_W / 2;
+enum { MAINT_LABEL_BASELINE = 402, MAINT_DETAIL_BASELINE = 434, MAINT_BAR_TOP = 446 };
 
 static void maintenance_bar(int fill, unsigned alpha)
 {
     int left = maintenance_center - BAR_WIDTH / 2;
-    for (int y = 436; y <= 439; ++y) {
-        int inset = y == 436 || y == 439;
+    for (int y = MAINT_BAR_TOP; y < MAINT_BAR_TOP + 4; ++y) {
+        int inset = y == MAINT_BAR_TOP || y == MAINT_BAR_TOP + 3;
         for (int x = left + inset; x <= left + fill - inset; ++x)
             blend_pixel(x, y, 0xffffff, alpha);
     }
@@ -355,10 +356,10 @@ static int maintenance_draw(const char *phase, int fill)
         line[2] = maint_digits[phase[5] - '0'];
         count = 3;
     } else return 0;
-    maintenance_line(line, count, 403);
+    maintenance_line(line, count, MAINT_LABEL_BASELINE);
     if (failed) {
         line[0] = &maint_unplug;
-        maintenance_line(line, 1, 431);
+        maintenance_line(line, 1, MAINT_DETAIL_BASELINE);
         return 1;
     }
     if (maintenance_minutes > 0 && !done) {
@@ -367,7 +368,7 @@ static int maintenance_draw(const char *phase, int fill)
         if (maintenance_minutes >= 10) line[count++] = maint_digits[maintenance_minutes / 10];
         line[count++] = maint_digits[maintenance_minutes % 10];
         line[count++] = &maint_minutes;
-        maintenance_line(line, count, 431);
+        maintenance_line(line, count, MAINT_DETAIL_BASELINE);
     }
     maintenance_bar(BAR_WIDTH, 66);
     if (fill > 0) maintenance_bar(fill, 255);
