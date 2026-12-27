@@ -13,6 +13,12 @@ bb() {
 }
 
 . "${ACM_DEVICE_ADAPTER:-/device-adapter.sh}"
+if [ -n "${ACM_MAINT_PROGRESS:-}" ]; then
+    . "${ACM_MAINT_PROGRESS_SCRIPT:-/maintenance-progress.sh}"
+else
+    progress_stage() { :; }
+    progress_hash() { bb sha256sum "$1"; }
+fi
 adapter_init || exit 10
 partitions='nanda nandb nandc nandd nande nandf nandg'
 for part in $partitions; do
@@ -24,7 +30,7 @@ for part in nandc nandb; do
     [ -f "$job/target/$part.img" ] && [ ! -L "$job/target/$part.img" ] || exit 10
 done
 digest() {
-    result=$(bb sha256sum "$1") || return 1
+    result=$(progress_hash "$1") || return 1
     printf '%s\n' "${result%% *}"
 }
 verify() {
@@ -43,7 +49,9 @@ rollback() {
     for part in $1; do
         expected=$(prior_digest "$part") &&
             verify "$job/backup/$part.img" "$expected" &&
+            progress_stage "maint-write-${part#nand}" &&
             adapter_write "$part" "$job/backup/$part.img" &&
+            progress_stage "maint-verify-${part#nand}" &&
             verify "$(adapter_path "$part")" "$expected" || bad=1
     done
     if [ "$bad" -eq 0 ]; then
@@ -70,7 +78,10 @@ case "$action" in
             exit 0
         fi
         bb mkdir "$job/backup" || exit 14
+        index=0
         for part in $partitions; do
+            index=$((index + 1))
+            progress_stage "dump-$index"
             path=$(adapter_path "$part") &&
                 expected=$(digest "$path") &&
                 adapter_backup "$path" "$job/backup/$part.img" &&
@@ -81,8 +92,10 @@ case "$action" in
             [ "$(digest "$job/backup/nandb.img")" = "$live_b" ] || exit 14
         printf '%s %s\n' "$target_c" "$target_b" >"$job/target-pair"
         record backup-verified
+        progress_stage maint-write-c
         record write-intent-nandc
-        if ! adapter_write nandc "$job/target/nandc.img" || ! verify "$live_c_path" "$target_c"; then
+        if ! adapter_write nandc "$job/target/nandc.img" ||
+           ! progress_stage maint-verify-c || ! verify "$live_c_path" "$target_c"; then
             rollback nandc
         fi
         record nandc-verified
@@ -94,15 +107,24 @@ case "$action" in
     resume)
         [ "$(bb tail -n 1 "$job/journal")" = checkpoint-after-nandc ] || exit 11
         [ "$(bb cat "$job/target-pair")" = "$target_c $target_b" ] || exit 12
-        (cd "$job/backup" && bb sha256sum -c SHA256SUMS) || exit 14
+        if [ -n "${ACM_MAINT_PROGRESS:-}" ]; then
+            progress_stage maint-verify
+            for part in $partitions; do
+                [ "$(digest "$job/backup/$part.img")" = "$(prior_digest "$part")" ] || exit 14
+            done
+        else
+            (cd "$job/backup" && bb sha256sum -c SHA256SUMS) || exit 14
+        fi
         verify "$live_c_path" "$target_c" || exit 12
         prior_b=$(prior_digest nandb)
         verify "$live_b_path" "$prior_b" || exit 12
         ;;
     *) exit 2 ;;
 esac
+progress_stage maint-write-b
 record write-intent-nandb
 if ! adapter_write nandb "$job/target/nandb.img" ||
+    ! progress_stage maint-verify-b ||
     ! verify "$live_b_path" "$target_b" ||
     ! verify "$live_c_path" "$target_c"; then
     rollback 'nandb nandc'

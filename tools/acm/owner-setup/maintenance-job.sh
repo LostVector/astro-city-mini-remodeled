@@ -10,10 +10,10 @@ bb() {
     else "$busybox" "$@"
     fi
 }
-status() { printf '%s 0\n' "$1" >"${ACM_MAINT_STATE:-/bootstatus.state}"; }
+. "${ACM_MAINT_PROGRESS_SCRIPT:-/maintenance-progress.sh}"
 digest() {
     local output
-    output=$(bb sha256sum "$1") || return 1
+    output=$(progress_hash "$1") || return 1
     printf '%s\n' "${output%% *}"
 }
 plain() { [ -f "$1" ] && [ ! -L "$1" ]; }
@@ -43,12 +43,36 @@ if [ "$adapter_mode" = cabinet ]; then bb cat /proc/cmdline; fi
 live_b=$(adapter_path nandb)
 live_c=$(adapter_path nandc)
 backup=$maint/dump
+export ACM_MAINT_STATE=${ACM_MAINT_STATE:-/bootstatus.state}
+export ACM_MAINT_PROGRESS=${ACM_MAINT_PROGRESS_DIR:-/maintenance-progress}
+bb mkdir -p "$ACM_MAINT_PROGRESS"
+printf '0\n' >"$ACM_MAINT_PROGRESS/bytes"
+total=0
+for part in $parts; do
+    size=$(adapter_size "$(adapter_path "$part")") || exit 10
+    total=$((total + size))
+done
+b=$(adapter_size "$live_b")
+c=$(adapter_size "$live_c")
+pair=$((b+c))
+case "$action" in
+    dump) budget=$((4*total + 3*pair)) ;;
+    restore-C) budget=$((total + 5*pair + 2*c)) ;;
+    restore-B) budget=$((total + 5*pair + 2*b)) ;;
+    install-checkpoint) budget=$((5*total + 9*pair + 3*c)) ;;
+    install-resume) budget=$((2*total + 11*pair + b)) ;;
+esac
+export ACM_MAINT_TOTAL=$budget
+if [ "$adapter_mode" = cabinet ]; then progress_stage maint-eta; bb sleep 4; fi
 
 if [ "$action" = dump ]; then
-    status maint-dump
+    progress_stage dump-1
     [ "$(digest "$live_b")" = "$r1b_b" ] && [ "$(digest "$live_c")" = "$r1b_c" ] || exit 12
     (umask 077; bb mkdir "$backup") || exit 14
+    index=0
     for part in $parts; do
+        index=$((index + 1))
+        progress_stage "dump-$index"
         path=$(adapter_path "$part")
         saved=$backup/$part.img
         hash=$(digest "$path") &&
@@ -63,7 +87,7 @@ fi
 
 # The PC independently verifies its copy, then writes the manifest hash to this
 # file while the Mini is off. The digest binds approval to this specific dump.
-status maint-verify
+progress_stage maint-verify
 plain "$maint/pc-verified" && plain "$backup/SHA256SUMS" || exit 14
 [ "$(bb cat "$maint/pc-verified")" = "$(digest "$backup/SHA256SUMS")" ] || exit 14
 for part in $parts; do
@@ -84,11 +108,9 @@ case "$action" in
         verify "$live_b" "$factory_b" || exit 12
         if [ "$action" = install-checkpoint ]; then
             verify "$live_c" "$factory_c" || exit 12
-            status maint-write-c
             transaction=checkpoint
         else
             verify "$live_c" "$production_c" || exit 12
-            status maint-write-b
             transaction=resume
         fi
         rc=0
@@ -111,13 +133,17 @@ esac
 source=$maint/factory/$part.img
 plain "$source" && [ "$(digest "$source")" = "$target" ] || exit 13
 verify "$live_b" "$before_b" && verify "$live_c" "$before_c" || exit 12
-status "maint-write-${part#nand}"
+progress_stage "maint-write-${part#nand}"
 printf 'write-intent %s %s\n' "$part" "$target"
 bb sync
-if ! adapter_write "$part" "$source" || ! verify "$(adapter_path "$part")" "$target"; then
+if ! adapter_write "$part" "$source" ||
+   ! progress_stage "maint-verify-${part#nand}" ||
+   ! verify "$(adapter_path "$part")" "$target"; then
     printf 'rollback-intent %s\n' "$part"
     bb sync
+    progress_stage "maint-write-${part#nand}"
     if adapter_write "$part" "$backup/$part.img" &&
+       progress_stage "maint-verify-${part#nand}" &&
        verify "$live_b" "$before_b" && verify "$live_c" "$before_c"; then exit 20; fi
     exit 21
 fi

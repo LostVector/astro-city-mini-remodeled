@@ -8,7 +8,7 @@ For every FEL entry, shut down normally, switch OFF, unplug the PC end of the po
 
 | FEL entry | Stick job | NAND write | What to check next |
 | --- | --- | --- | --- |
-| 1 | dump | None | The screen shows BACKING UP NAND, then DONE - SWITCH OFF. Copy all seven files to the PC and verify before arming a write job. |
+| 1 | dump | None | The screen shows BACKING UP NAND, then DONE - UNPLUG. Copy all seven files to the PC and verify before arming a write job. |
 | 2 | restore-C | Factory C to /dev/nandc | After DONE, normal boot without stick checks enhanced B plus factory C. |
 | 3 | restore-B | Factory B to /dev/nandb | After DONE, normal boot without stick checks factory menu, stock game, sound and saves. |
 | 4 | install-checkpoint | Production C to /dev/nandc | After DONE, normal boot without stick checks stock B plus production C, the owner power-loss checkpoint. |
@@ -18,7 +18,7 @@ The dump has its own entry because the PC archive must be verified while the Min
 
 ### Host and stick setup
 
-Use the same reviewed FEL manifest for each entry. The maintenance ramdisk SHA-256 is `18690e9205c3c16509578b695d5e1ac3e9fb58c46f4dff13b7652468ad8802b4`. Use the pinned #31 kernel and NAND-arguments memboot already recorded in that manifest. The job launcher mounts proc, sysfs, devtmpfs and the designated FAT volume at /boot. It admits no mounted NAND device. The runner executes the same six RAM commands on every approved entry.
+Use the same reviewed FEL manifest for each entry. The maintenance ramdisk SHA-256 is `6c5eb9c7b89189b289d3bfcfa0ac4adc9073a15d7164c41e4e0e08f7627d2e32`. Use the pinned #31 kernel and NAND-arguments memboot already recorded in that manifest. The job launcher mounts proc, sysfs, devtmpfs and the designated FAT volume at /boot. It admits no mounted NAND device. The runner executes the same six RAM commands on every approved entry.
 
 ```powershell
 python run-kit-arm.py <maintenance-fel-review.json> <new-receipt.txt>

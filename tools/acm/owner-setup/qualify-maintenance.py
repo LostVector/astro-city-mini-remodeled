@@ -53,10 +53,19 @@ def main():
             f'{digest(values["factory_c"])} {digest(values["factory_b"])}\n')
         env = dict(os.environ, ACM_MAINT_STATE=str(root / "state"), ACM_MAINT_PINS=str(pins),
                    ACM_DEVICE_ADAPTER=str(adapter), ACM_INSTALL_SCRIPT=str(root / "installer-init.sh"),
-                   ACM_FIXTURE_BUSYBOX=str(root / "bin/busybox"), ACM_FIXTURE_QEMU="qemu-arm-static")
+                   ACM_FIXTURE_BUSYBOX=str(root / "bin/busybox"), ACM_FIXTURE_QEMU="qemu-arm-static",
+                   ACM_MAINT_PROGRESS_SCRIPT=str(root / "maintenance-progress.sh"),
+                   ACM_MAINT_PROGRESS_DIR=str(root / "progress"))
+        progress = root / "maintenance-progress.sh"
+        history = root / "history"
+        progress.write_text(progress.read_text().replace(
+            'bb mv -f "$ACM_MAINT_STATE.new" "$ACM_MAINT_STATE"',
+            f'bb mv -f "$ACM_MAINT_STATE.new" "$ACM_MAINT_STATE" && '
+            f'bb cat "$ACM_MAINT_STATE" >>"{history}"'))
 
         def run(action, expected, b, c):
             (maint / "job").write_text(action + "\n")
+            history.write_text("")
             command = ["qemu-arm-static", root / "bin/busybox", "sh", root / "maintenance-job.sh",
                        live, maint, install]
             result = subprocess.run(command, env=env)
@@ -65,6 +74,10 @@ def main():
             assert (live / "nandb").read_bytes() == values[b]
             assert (live / "nandc").read_bytes() == values[c]
             assert all((live / p).read_bytes() == initial[p] for p in parts if p not in ("nandb", "nandc"))
+            fills = [int(line.split()[1]) for line in history.read_text().splitlines()]
+            assert fills == sorted(fills), (action, fills)
+            if expected == 0:
+                assert len(set(fills)) > 1 and fills[-1] == 119, (action, fills)
             print(action, expected)
             log.unlink(missing_ok=True)
 

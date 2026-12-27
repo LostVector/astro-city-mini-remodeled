@@ -225,13 +225,13 @@ static void draw_test_halt(void)
 #if defined(BOOTSTATUS_DIAG) || defined(BOOTSTATUS_MAINT)
 static void draw_test_text(const char *message, int top)
 {
-    static const char alphabet[] = " -ABCDEFGHIJKLMNOPQRSTUVWXYZ'0123456789";
+    static const char alphabet[] = " -ABCDEFGHIJKLMNOPQRSTUVWXYZ'0123456789/";
     static const unsigned short glyphs[] = {
         000000, 000700, 025755, 065656, 074447, 065556, 074647, 074644,
         074557, 055755, 072227, 071157, 055655, 044447, 057555, 057755,
         075557, 075744, 075573, 075655, 074717, 072222, 055557, 055552,
         055575, 055255, 055222, 071247, 022000,
-        075557, 026227, 071747, 071717, 055711, 074717, 074757, 071111, 075757, 075717,
+        075557, 026227, 071747, 071717, 055711, 074717, 074757, 071111, 075757, 075717, 011244,
     };
 
     const int scale = 3;
@@ -287,13 +287,24 @@ static void draw(const char *phase, int fill)
 #endif
 #ifdef BOOTSTATUS_MAINT
     const char *label = 0;
-    if (s_eq(phase, "maint-dump")) label = "BACKING UP NAND";
+    char dump_label[] = "BACKING UP NAND 0/7";
+    if (s_eq(phase, "maint-eta")) label = "ABOUT 20 MIN - DON'T UNPLUG";
+    else if (phase[0] == 'd' && phase[1] == 'u' && phase[2] == 'm' && phase[3] == 'p' && phase[4] == '-') {
+        dump_label[16] = phase[5];
+        label = dump_label;
+    }
     else if (s_eq(phase, "maint-verify")) label = "VERIFYING BACKUP";
     else if (s_eq(phase, "maint-write-c")) label = "WRITING NAND C";
     else if (s_eq(phase, "maint-write-b")) label = "WRITING NAND B";
-    else if (s_eq(phase, "maint-done")) label = "DONE - SWITCH OFF";
+    else if (s_eq(phase, "maint-verify-c")) label = "VERIFYING NAND C";
+    else if (s_eq(phase, "maint-verify-b")) label = "VERIFYING NAND B";
+    else if (s_eq(phase, "maint-done")) label = "DONE - UNPLUG";
     if (label) {
-        draw_test_text(label, 400);
+        draw_test_text(label, 393);
+        if (fill >= 0) {
+            bar(340 + BAR_WIDTH, 66);
+            if (fill > 0) bar(340 + fill, 255);
+        }
         copy_strip();
         return;
     }
@@ -724,7 +735,22 @@ fail:
     return 0;
 }
 
-static int run(const char *state_path, int flip)
+#ifdef BOOTSTATUS_LOOP_TEST
+/* Test the real poll and sleep loop without requiring a framebuffer. */
+static int test_fb_open(int flip) { (void)flip; return 1; }
+static void test_draw(const char *phase, int fill)
+{
+    unsigned len = 0;
+    (void)fill;
+    while (phase[len]) ++len;
+    k_write(1, phase, len);
+    k_write(1, "\n", 1);
+}
+#define fb_open test_fb_open
+#define draw test_draw
+#endif
+
+static int run(const char *state_path, int flip, int maintenance)
 {
     char phase[32];
     for (unsigned i = 0; i < 5; ++i) phase[i] = "wait"[i];
@@ -738,8 +764,8 @@ static int run(const char *state_path, int flip)
     if (!fb_open(flip))
         return 0;
 
-    /* 450 polls ???????????? 100 ms gives a 45 s backstop. */
-    for (iter = 0; iter < 450; iter++) {
+    /* Normal boot retains its 45-second backstop. */
+    for (iter = 0; maintenance || iter < 450; iter++) {
         char buf[96];
         int up;
 
@@ -761,7 +787,11 @@ static int run(const char *state_path, int flip)
             up = 0;
         {
             int phase_changed = !s_eq(phase, last_phase);
-            int fill = advance_progress(&progress, phase, up, deadline);
+            int fill = maintenance ? deadline : advance_progress(&progress, phase, up, deadline);
+            if (maintenance) {
+                if (fill > BAR_WIDTH) fill = BAR_WIDTH;
+                if (fill < last_fill) fill = last_fill;
+            }
 
             if (phase_changed) {
                 unsigned i = 0;
@@ -776,6 +806,9 @@ static int run(const char *state_path, int flip)
                 if (phase_changed) kmsg_phase_draw(phase, up);
                 last_fill = fill;
             }
+            if (maintenance && (s_eq(phase, "maint-done") ||
+                    (phase[0] == 'e' && phase[1] == 'r' && phase[2] == 'r' && phase[3] == '-')))
+                break;
         }
         k_sleep_ms(100);
     }
@@ -794,7 +827,8 @@ __attribute__((used, noinline, noreturn)) static void start_from_stack(unsigned 
     argv = (char **)(sp + 1);
     if (argc > 1 && argv[1])
         state = argv[1];
-    rc = run(state, argc > 2 && s_eq(argv[2], "flip"));
+    rc = run(state, argc > 2 && s_eq(argv[2], "flip"),
+             argc > 2 && s_eq(argv[2], "--maintenance"));
     {
         register int r0 __asm__("r0") = rc;
         register int r7 __asm__("r7") = SYS_exit_group;

@@ -7,9 +7,11 @@ halt_screen() {
     bb sync
     if [ -n "${mounted:-}" ] && ! bb umount /boot; then set -- 18; fi
     if [ "$1" -eq 0 ]; then
-        printf 'maint-done 0\n' >"$state"
+        printf 'maint-done 120\n' >"$state"
     else
-        printf 'err-%02d 0\n' "$1" >"$state"
+        fill=0
+        read -r _ fill <"$state" || fill=0
+        printf 'err-%02d %s\n' "$1" "$fill" >"$state"
     fi
     while :; do bb sleep 3600; done
 }
@@ -21,8 +23,8 @@ bb awk '$2=="/dev" && $3=="devtmpfs" {found=1} END {exit !found}' /proc/mounts |
 disp=/sys/class/disp/disp/attr
 { echo 0 >"$disp/lcd_para"; echo 1 >/sys/class/lcd/reload_lcd_panel_func
   echo 0 >"$disp/lcd"; echo 1 >"$disp/lcd"; } 2>/dev/null
-printf 'disk 35\n' >"$state"
-/bootstatus "$state" &
+printf 'disk 0\n' >"$state"
+/bootstatus "$state" --maintenance &
 case " $(bb cat /proc/cmdline) " in
     *" root=/dev/sda1 "*) halt_screen 16 ;;
     *" partitions=boot-res@nanda:env@nandb:boot@nandc:rootfs@nandd:savedata@nande:misc@nandf:UDISK@nandg "*) ;;

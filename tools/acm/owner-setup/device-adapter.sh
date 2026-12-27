@@ -58,8 +58,12 @@ adapter_flush() {
 
 adapter_backup() {
     local path=$1 destination=$2
-    adapter_check "$path" && adapter_flush "$path" &&
+    adapter_check "$path" && adapter_flush "$path" || return 1
+    if [ -n "${ACM_MAINT_PROGRESS:-}" ]; then
+        (set -C; : >"$destination") && progress_stream "$path" "$destination"
+    else
         bb dd "if=$path" "of=$destination" bs=1048576
+    fi
 }
 
 adapter_write() {
@@ -67,7 +71,12 @@ adapter_write() {
     case "$name" in nandb|nandc) ;; *) return 1 ;; esac
     path=$(adapter_path "$name") || return 1
     adapter_check "$path" && [ -f "$source" ] && [ ! -L "$source" ] &&
-        [ "$(adapter_size "$path")" = "$(bb wc -c <"$source")" ] &&
+        [ "$(adapter_size "$path")" = "$(bb wc -c <"$source")" ] || return 1
+    if [ -n "${ACM_MAINT_PROGRESS:-}" ]; then
+        progress_stream "$source" "$path" || return 1
+    else
         bb dd "if=$source" "of=$path" bs=1048576 conv=notrunc &&
-        bb sync && adapter_flush "$path"
+            : || return 1
+    fi
+    bb sync && adapter_flush "$path"
 }

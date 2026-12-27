@@ -30,7 +30,7 @@ def main():
     for name, data in files.items():
         if data[:6] != b"\x7fELF\x01\x01" or data[18:20] != b"\x28\0":
             parser.error(f"{name} must be ARM ELF")
-    scripts = ("maintenance-job.sh", "device-adapter.sh", "installer-init.sh")
+    scripts = ("maintenance-job.sh", "maintenance-progress.sh", "device-adapter.sh", "installer-init.sh")
     files.update({name: (root / name).read_text(encoding="utf-8").encode() for name in scripts})
     files["init"] = (root / "maintenance-init.sh").read_text(encoding="utf-8").encode()
     files["maintenance-pins.sh"] = PINS.encode()
