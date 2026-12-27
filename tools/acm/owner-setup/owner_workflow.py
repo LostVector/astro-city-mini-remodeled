@@ -8,12 +8,13 @@ import subprocess
 import zipfile
 
 from setup_image import ROOT, normalize_roms, persistent_kernel, validate_kit
+from owner_payload import OWNER_C, OWNER_PAIRS, PREFIX_SHA
 
 
 TARGETS = {
-    "allowed-pairs": "9b79eed71d14def7608f9dcd0733f8f9d1ded4e1eddb30d9795deeb843016d9b",
-    "target/nandb.img": "b5700e2924a09cf59dc1d46055523807b8aeefacc39df6ee205a9f7d9c08a6bf",
-    "target/nandc.img": "ed73652c7c6e4172b053a124884aab533c125766bdc8de0736d6d7679f95ee8d",
+    "allowed-pairs": hashlib.sha256(OWNER_PAIRS).hexdigest(),
+    "nandb.prefix": PREFIX_SHA,
+    "target/nandc.img": OWNER_C,
 }
 JOB = Path("vf2/maint/job")
 INSTALL = Path("owner-setup/kit-production")

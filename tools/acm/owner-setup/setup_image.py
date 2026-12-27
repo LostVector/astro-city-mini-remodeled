@@ -33,8 +33,8 @@ def validate_kit(folder):
             raise ValueError(f"kit checksum mismatch for {name}")
 
 
-def persistent_kernel(folder):
-    """Read and pin the kit's NAND kernel without executing the kit writer."""
+def kit_installer(folder):
+    """Return the verified legacy uImage header and archive without executing it."""
     path = folder / "data" / "install_uRamdisk"
     if path.stat().st_size != 6472174:
         raise ValueError("unrecognized legacy installer length")
@@ -43,8 +43,17 @@ def persistent_kernel(folder):
     if hashlib.sha256(data).hexdigest() != expected:
         raise ValueError("unrecognized legacy installer checksum")
     image = acmimg.parse_uimage(data, "kit installer")
-    entries = acmimg.parse_cpio(acmimg.gunzip_first(image["payload"]))
-    nandc = next(item["data"] for item in entries if item["name"] == "data/nandc.img")
+    return image, acmimg.parse_cpio(acmimg.gunzip_first(image["payload"]))
+
+
+def installation_member(entries, name):
+    return next(item["data"] for item in entries if item["name"] == name)
+
+
+def persistent_kernel(folder):
+    """Read and pin the kit's NAND kernel without executing the kit writer."""
+    _, entries = kit_installer(folder)
+    nandc = installation_member(entries, "data/nandc.img")
     kernel = acmimg.Fat12(nandc).read_file("UIMAGE")
     expected = "13286c3651b26ea2baad885ad7e6f56d748f117e8bb4aeee35556256c3f3dc60"
     if hashlib.sha256(kernel).hexdigest() != expected:

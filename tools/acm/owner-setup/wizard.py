@@ -1,4 +1,4 @@
-﻿"""Windows Astro City Mini owner setup."""
+"""Windows Astro City Mini owner setup."""
 import hashlib
 import queue
 import runpy
@@ -14,11 +14,12 @@ from owner_workflow import (
     INSTALL, check_inputs, copy_stage, eligible_sticks, find_stick,
     format_stick, installed_receipt, set_job,
 )
+from owner_payload import materialize
 from setup_image import ROOT
 
 POSITION = (
-    "Switch the Mini OFF. Put the stick in port 2P. Unplug the cable at the PC, "
-    "leave it connected to the Mini, then turn the Mini switch ON. Click Next."
+    "Move the stick to the Mini's 2P port. Unplug the Mini's cable from the PC. "
+    "Leave the Mini switch ON and click Next."
 )
 WAIT = "Wait for DONE - UNPLUG on the Mini. The estimate is shown on its screen."
 COMPLETE = "Setup complete. With the stick inserted, the Mini has the enhanced menu. Without it, it boots the stock menu."
@@ -51,13 +52,15 @@ def main():
         ("VF2 ROM ZIP", filedialog.askopenfilename),
         ("Daytona ROM ZIP", filedialog.askopenfilename),
         ("Release payload", filedialog.askdirectory),
-        ("Local installation inputs", filedialog.askdirectory),
     )):
         field = tk.StringVar()
         fields[label] = field
         ttk.Label(box, text=label).grid(row=row, column=0, sticky="w", pady=4)
         ttk.Entry(box, textvariable=field, width=55).grid(row=row, column=1, sticky="ew", padx=8)
         ttk.Button(box, text="Browse", command=lambda f=field, p=picker: f.set(p() or f.get())).grid(row=row, column=2)
+    bundled_release = Path(sys.executable).parent / "usb-release"
+    if (bundled_release / "boot/batocera").is_file():
+        fields["Release payload"].set(str(bundled_release))
 
     device = ttk.Combobox(box, state="readonly", width=55)
     device.grid(row=5, column=1, sticky="ew", padx=8)
@@ -119,7 +122,7 @@ def main():
     def values():
         selected = [entry.get().strip() for entry in fields.values()]
         if not all(selected):
-            raise ValueError("Select the kit, both ZIPs, and the two local payload folders.")
+            raise ValueError("Select the kit, both ZIPs, and the enhanced USB release folder.")
         return tuple(Path(value).resolve() for value in selected)
 
     def make_manifest(kit, inputs):
@@ -134,9 +137,9 @@ def main():
 
     def prepare(update=False):
         try:
-            kit, vf2, daytona, release, inputs = values()
+            kit, vf2, daytona, release = values()
             stick, volume = chosen()
-            if any(path.anchor.casefold() == volume.anchor.casefold() for path in (kit, vf2, daytona, release, inputs)):
+            if any(path.anchor.casefold() == volume.anchor.casefold() for path in (kit, vf2, daytona, release)):
                 raise ValueError("Keep all setup inputs on the PC drive.")
             if update and not installed_receipt(volume):
                 raise ValueError("Select a stick with a completed installation receipt.")
@@ -148,6 +151,8 @@ def main():
 
         def validate(_):
             stage = Path(tempfile.mkdtemp(prefix="stage-", dir=cache))
+            inputs = stage.parent / (stage.name + "-generated")
+            materialize(kit, ROOT / "owner-assets", inputs)
             check_inputs(kit, vf2, daytona, release, inputs / INSTALL, stage)
             return stage, None if update else make_manifest(kit, inputs)
 
@@ -171,7 +176,8 @@ def main():
                 if update:
                     status.set("Stick updated and verified. Put it back in the Mini to use the updated release.")
                 else:
-                    active.update(manifest=manifest, action="owner-install")
+                    active.clear()
+                    active.update(manifest=manifest, action="owner-install", stick=stick["Identity"])
                     status.set(POSITION)
             background("Preparing and verifying the USB stick…", write, ready)
         background("Validating the kit, ROMs and production inputs…", validate, checked)
@@ -180,10 +186,12 @@ def main():
         if "manifest" not in active:
             status.set("Prepare the stick first.")
             return
+        if active.get("transfer_done"):
+            return
         if active.get("retry_after_transfer") and not messagebox.askyesno(
             "Confirm FEL retry",
             "A previous RAM transfer started. Retry only after checking that the installer is not running, "
-            "switching OFF, unplugging the PC end, and switching ON while unplugged.",
+            "unplugging the PC end while the Mini switch stays ON.",
             default="no",
         ):
             return
@@ -195,7 +203,7 @@ def main():
             with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as child:
                 for line in child.stdout:
                     if " LISTENING " in line:
-                        notify("Plug the PC end in now.")
+                        notify("Plug in now.")
                     if " TRANSFER START " in line:
                         wrote = True
                         notify("Sending the reviewed boot files. Leave the cable connected.")
@@ -203,23 +211,58 @@ def main():
                     active["retry_after_transfer"] = wrote
                     message = ("A transfer had started. Before retrying, check that the Mini has not reached its installer screen. "
                                if wrote else "The PC did not establish a FEL connection. ")
-                    raise ValueError(message + "Switch OFF, unplug the PC end, switch ON while unplugged, then click Next to retry. "
+                    raise ValueError(message + "Unplug the PC end with the Mini switch ON, then click Next to retry. "
                                      f"Technical log: {receipt}")
             active.pop("retry_after_transfer", None)
             return active["action"]
 
         def sent(action):
+            active["transfer_done"] = True
             if action == "owner-install":
-                status.set(WAIT + " Then return the stick to the PC and choose Import backup.")
+                status.set(WAIT + " Then unplug it and move the stick back to the PC.")
+                watch_return()
             elif action == "owner-restore-C":
-                status.set(WAIT + " Then verify stock boot without the stick. Power off, return the stick to the PC, and choose Restore factory to continue.")
+                status.set(WAIT + " Then verify stock boot without the stick. Unplug the Mini, return the stick to the PC, and choose Restore factory to continue.")
             else:
                 status.set(WAIT + " Then boot without the stick and check the stock menu.")
         background("Starting the FEL listener…", transfer, sent)
 
-    def import_backup():
+    def watch_return():
+        if active.get("watching"):
+            return
+        active["watching"] = True
+        outcome = queue.Queue()
+        identity = active["stick"]
+
+        def probe():
+            try:
+                row = find_stick(identity)
+            except (OSError, ValueError, subprocess.SubprocessError):
+                outcome.put(None)
+            else:
+                volume = Path(f"{row['Letter']}:/")
+                outcome.put(volume if (volume / "vf2/maint/owner-install.log").is_file() else None)
+
+        def poll():
+            if active.get("action") != "owner-install" or active.get("stick") != identity:
+                active.pop("watching", None)
+                return
+            try:
+                volume = outcome.get_nowait()
+            except queue.Empty:
+                root.after(100, poll)
+                return
+            active.pop("watching", None)
+            if volume is None:
+                root.after(2000, watch_return)
+            else:
+                import_backup(volume)
+
+        threading.Thread(target=probe, daemon=True).start()
+        root.after(100, poll)
+
+    def import_backup(volume):
         try:
-            _, volume = chosen()
             if not installed_receipt(volume):
                 log = volume / "vf2/maint/owner-install.log"
                 if log.is_file() and log.read_text().splitlines()[-1:] == ["exit=12"]:
@@ -230,6 +273,7 @@ def main():
                 return
             parent = filedialog.askdirectory(title="Choose a PC folder for the NAND backup")
             if not parent:
+                status.set("Backup import paused. Use Refresh to resume it.")
                 return
             archive = Path(parent) / ("Astro City Mini backup " + cache.name.rsplit("-", 1)[-1])
         except (OSError, ValueError) as error:
@@ -253,7 +297,7 @@ def main():
             _, volume = chosen()
             if not installed_receipt(volume):
                 raise ValueError("Select the installed stick and its verified backup.")
-            kit, _, _, _, inputs = values()
+            kit = Path(fields["ACM-CFW kit"].get()).resolve()
             path = active.get("archive") or filedialog.askdirectory(title="Select the verified PC archive")
             if not path:
                 return
@@ -273,6 +317,8 @@ def main():
             return
 
         def arm(_):
+            inputs = Path(tempfile.mkdtemp(prefix="restore-", dir=cache)) / "generated"
+            materialize(kit, ROOT / "owner-assets", inputs)
             manifest = make_manifest(kit, inputs)
             tested = subprocess.run(backend(["archive-maintenance-dump.py", archive, "--verify-only"]),
                                     capture_output=True, text=True)
@@ -287,17 +333,23 @@ def main():
             return manifest
 
         def ready(manifest):
+            active.clear()
             active.update(manifest=manifest, action=action)
             status.set(POSITION)
         background("Preparing the approved restore action…", arm, ready)
 
-    refresh_button = ttk.Button(box, text="Refresh", command=refresh)
+    def refresh_or_import():
+        refresh()
+        if active.get("action") == "owner-install" and not active.get("archive"):
+            watch_return()
+
+    refresh_button = ttk.Button(box, text="Refresh", command=refresh_or_import)
     refresh_button.grid(row=5, column=2)
     controls = ttk.Frame(box)
     controls.grid(row=7, column=0, columnspan=3, sticky="e")
     for title, action in (
-        ("Prepare stick", prepare), ("Update stick", lambda: prepare(True)), ("Next", next_step),
-        ("Import backup", import_backup), ("Restore factory", restore),
+        ("Prepare", prepare), ("Update stick", lambda: prepare(True)), ("Next", next_step),
+        ("Restore factory", restore),
     ):
         button = ttk.Button(controls, text=title, command=action)
         button.pack(side="left", padx=3)
@@ -309,5 +361,7 @@ def main():
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--worker"]:
         worker_entry()
+    elif sys.argv[1:2] == ["--derive-inputs"] and len(sys.argv) == 4:
+        materialize(Path(sys.argv[2]), ROOT / "owner-assets", Path(sys.argv[3]))
     else:
         main()

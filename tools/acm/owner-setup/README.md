@@ -1,19 +1,19 @@
 ﻿# Astro City Mini owner setup
 
-The Windows wizard uses Python 3.12.10 and PyInstaller 6.12.0. Install the pinned build dependencies from requirements-owner-wizard.txt. Run build-owner-wizard.ps1 with a new output folder, then open release/AstroCityMiniSetup/AstroCityMiniSetup.exe. The single-folder package contains host code and manifests. The owner supplies the validated ACM-CFW 20221203 kit, two ROM ZIPs, enhanced USB release tree, and reviewed local installation inputs. Keep them on the PC outside the selected drive.
+The Windows wizard uses Python 3.12.10 and the dependencies pinned in requirements-owner-wizard.txt. Build its open ARM components with build-owner-arm-assets.sh using the Debian armhf busybox-static package version 1:1.35.0-4+deb12u1+b1, ARM GCC and Pillow 13.0.0. Put the Debian source archives, .dsc and copyright notice in the asset directory's busybox-source folder. Run build-owner-wizard.ps1 with that asset directory and a new output folder. Open release/AstroCityMiniSetup/AstroCityMiniSetup.exe.
 
-The local installation inputs have u-boot-kit-nandargs.bin and kit-owner-setup-uramdisk at their root and the pinned allowed-pairs and target B/C files under owner-setup/kit-production. The wizard extracts kernel #31 from the supplied kit. Building the other qualified inputs solely from material available to a first-time stock owner remains a release gate. The Windows format worker supports one existing partition on a removable USB drive between 2 and 32 GiB. Windows prompts for elevation at formatting only. Live Windows formatting, driver binding and single-session cabinet installation remain unverified.
+Put the enhanced USB release tree in a usb-release folder beside Setup, or select it when prompted. The package keeps owner-kit binaries, ROMs, stock art and NAND images out of the distribution. Setup derives memboot and the RAM installer from the owner kit and packaged open ARM tools. It builds C on the PC from the kit's FAT geometry, kernel and source-built runtime. It stages only the kit's 128 KiB environment prefix for B. The Mini reads its own verified factory B tail, constructs the full B on the stick and checks the pinned hash before the first NAND write.
+
+The new production C boots the same #31 kernel and uses the same init as the reviewed cabinet build. Its source-packed ramdisk uses BusyBox extracted from the supplied kit, so its hash differs. The direct FAT builder also reproduced the historical C byte for byte when given the historical ramdisk. The current computer and device fixture tests reproduce the owner memboot, B and new C hashes. The remaining release gates are live Windows formatting and driver binding, and a cabinet boot of the new production ramdisk. No prebuilt B, C or memboot is needed.
 
 ## Owner steps
 
-1. Select the inputs and a removable USB stick. Choose **Prepare stick**, then confirm **Erase this drive**.
-2. Switch the Mini OFF. Put the stick in port 2P. Unplug the cable at the PC, leave it connected to the Mini, then turn the Mini switch ON. Click **Next**. When Setup says **Plug the PC end in now**, plug it in once.
-3. Wait for **DONE - UNPLUG** on the Mini. The estimate is shown on its screen. Unplug the PC cable and switch the Mini off before removing the stick.
-4. Return the stick to the PC and choose **Import backup**. Choose a PC folder. Setup verifies the factory backup and shows **Setup complete. With the stick inserted, the Mini has the enhanced menu. Without it, it boots the stock menu.**
+1. Plug the stick into the PC. Open Setup, pick the ACM-CFW kit, both ROM ZIPs and the stick, and click **Prepare**. Confirm **Erase this drive**.
+2. Move the stick to the Mini's 2P port. Unplug the Mini's cable from the PC. Leave the Mini switch ON and click **Next**.
+3. When Setup says **Plug in now**, plug the cable into the PC.
+4. When the Mini shows **DONE - UNPLUG**, unplug it and move the stick back to the PC. Setup detects it, asks where to keep the backup, verifies the files and shows **Setup complete**.
 
-Four owner steps and one FEL entry for the initial install. **Update stick** replaces and verifies the release files while preserving saves and backup. **Restore factory** is separately confirmed. It uses two FEL entries, first C and then B, with a normal boot check between them. Keep the verified PC archive.
-
-For offline qualification, qualify-owner-workflow.py uses mtools to verify every staged file in a disposable FAT32 image, exercises stick-only update and runs the pinned FEL sequence in mock mode. ARM QEMU exercises the device job against regular fixture NAND nodes. Production and owner installation RAM payloads are separate.
+Four owner steps and one installation FEL entry. **Update stick** verifies the release files and preserves saves and backups. **Restore factory** is separately confirmed and uses two FEL entries, first C and then B, with a normal boot check between them.
 
 ## Builders and bootstatus
 

@@ -4,6 +4,7 @@ import hashlib
 import lzma
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 
@@ -17,7 +18,11 @@ def digest(data):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ramdisk", type=Path)
+    parser.add_argument("--actual-factory", type=Path)
+    parser.add_argument("--actual-inputs", type=Path)
     args = parser.parse_args()
+    if bool(args.actual_factory) != bool(args.actual_inputs):
+        parser.error("supply both exact factory images and derived PC inputs")
     image = acmimg.parse_uimage(args.ramdisk.read_bytes(), "maintenance")
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
@@ -37,11 +42,16 @@ def main():
                   for key in ("r1b_b", "r1b_c", "factory_b", "factory_c", "production_b", "production_c")}
         for key in ("r1b_c", "factory_c", "production_c"):
             values[key] += b"\0" * 4194304
+        prefix = values["production_b"][:4096]
+        values["production_b"] = prefix + values["factory_b"][len(prefix):]
+        values["tampered_b"] = values["factory_b"][:-1] + b"!"
         pins = root / "fixture-pins"
         pairs = (f'{digest(values["factory_c"])} {digest(values["factory_b"])}\n'
                  f'{digest(values["production_c"])} {digest(values["production_b"])}\n')
         pins.write_text("".join(f"{k}={digest(v)}\n" for k, v in values.items()) +
-                        f"production_pairs={digest(pairs.encode())}\n")
+                        f"production_pairs={digest(pairs.encode())}\n"
+                        f"owner_pairs={digest(pairs.encode())}\nowner_prefix={digest(prefix)}\n"
+                        f'owner_c={digest(values["production_c"])}\n')
         parts = [f"nand{x}" for x in "abcdefg"]
         initial = {part: b"unchanged" * 512 for part in parts}
         initial.update(nandb=values["r1b_b"], nandc=values["r1b_c"])
@@ -55,6 +65,7 @@ def main():
             (maint / f"factory/nand{suffix}.img").write_bytes(values[f"factory_{suffix}"])
             (install / f"target/nand{suffix}.img").write_bytes(values[f"production_{suffix}"])
         (install / "allowed-pairs").write_text(pairs)
+        (install / "nandb.prefix").write_bytes(prefix)
         env = dict(os.environ, ACM_MAINT_STATE=str(root / "state"), ACM_MAINT_PINS=str(pins),
                    ACM_DEVICE_ADAPTER=str(adapter), ACM_INSTALL_SCRIPT=str(root / "installer-init.sh"),
                    ACM_FIXTURE_BUSYBOX=str(root / "bin/busybox"), ACM_FIXTURE_QEMU="qemu-arm-static",
@@ -126,13 +137,58 @@ exec qemu-arm-static "$@"
             (install / name).rename(root / f"first-{name}")
         (live / "nandc").write_bytes(values["r1b_c"])
         run("owner-install", 12, "production_b", "r1b_c")
+        (live / "nandb").write_bytes(values["tampered_b"])
+        (live / "nandc").write_bytes(values["factory_c"])
+        run("owner-install", 12, "tampered_b", "factory_c")
         for suffix in ("b", "c"):
             (live / f"nand{suffix}").write_bytes(values[f"factory_{suffix}"])
+        (install / "target/nandb.img").unlink()
+        inject.write_text('''#!/bin/sh
+case "$*" in
+    *" dd if="*"/dev/nandb of="*"/target/nandb.pending "*)
+        qemu-arm-static "$@" || exit
+        printf X | dd "of=$ACM_TAMPER_PENDING" bs=1 seek=8191 conv=notrunc 2>/dev/null
+        exit $? ;;
+esac
+exec qemu-arm-static "$@"
+''')
+        pending = install / "target/nandb.pending"
+        env.update(ACM_FIXTURE_QEMU=str(inject), ACM_TAMPER_PENDING=str(pending))
+        run("owner-install", 13, "factory_b", "factory_c")
+        assert pending.read_bytes()[-1:] == b"X"
+        pending.unlink()
+        env["ACM_FIXTURE_QEMU"] = "qemu-arm-static"
         run("owner-install", 0, "production_b", "production_c")
+        assert (install / "target/nandb.img").read_bytes() == values["production_b"]
         (maint / "pc-verified").write_text(digest((install / "backup/SHA256SUMS").read_bytes()) + "\n")
         run("owner-restore-B", 12, "production_b", "production_c")
         run("owner-restore-C", 0, "production_b", "factory_c")
         run("owner-restore-B", 0, "factory_b", "factory_c")
+
+        if args.actual_factory:
+            original = args.actual_factory.resolve()
+            fixture = root / "exact"
+            live = fixture / "dev"
+            maint = fixture / "vf2/maint"
+            install = fixture / "owner-setup/kit-production"
+            live.mkdir(parents=True)
+            maint.mkdir(parents=True)
+            shutil.copytree(args.actual_inputs / "owner-setup/kit-production", install)
+            for part in parts:
+                if part in ("nandb", "nandc"):
+                    shutil.copyfile(original / f"{part}.img", live / part)
+                else:
+                    (live / part).write_bytes(initial[part])
+            (maint / "job").write_text("owner-install\n")
+            env["ACM_MAINT_PINS"] = str(root / "maintenance-pins.sh")
+            subprocess.run(["qemu-arm-static", root / "bin/busybox", "sh", root / "maintenance-job.sh",
+                            live, maint, install], env=env, check=True)
+            live_b = digest((live / "nandb").read_bytes())
+            live_c = digest((live / "nandc").read_bytes())
+            assert live_b == "b5700e2924a09cf59dc1d46055523807b8aeefacc39df6ee205a9f7d9c08a6bf"
+            assert live_c == digest((install / "target/nandc.img").read_bytes())
+            assert all((live / p).read_bytes() == initial[p] for p in parts if p not in ("nandb", "nandc"))
+            print(f"PASS exact owner kit and factory NAND replay B={live_b} C={live_c}")
 
 
 if __name__ == "__main__":

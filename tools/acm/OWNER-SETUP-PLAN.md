@@ -2,23 +2,16 @@
 
 **Phase 1 design.** Scope is the original horizontal Astro City Mini. The release target is one Windows wizard, one prepared stick and one RAM-only installer boot. The enhanced stock-menu entries provide VF2, Daytona and save/load with the stick inserted. The no-stick path must reach the factory menu with the owner's stock settings and games. R1b can show a different early logo or status line, so the qualification must distinguish factory software behavior from an identical power-on sequence. Uninstall restores the exact factory boot partitions.
 
-## Current wizard flow
+## Owner steps
 
-1. Select the kit, both ROM ZIPs, release and local installation inputs, then choose Prepare stick and confirm Erase this drive.
-2. Switch the Mini OFF. Put the stick in port 2P. Unplug the cable at the PC, leave it connected to the Mini, then turn the Mini switch ON. Click Next and plug in when Setup says Plug the PC end in now.
-3. Wait for DONE - UNPLUG, unplug the cable at the PC and switch OFF before removing the stick.
-4. Return the stick to the PC, choose Import backup, and select a PC folder for the verified archive.
+1. Plug the stick into the PC. Open Setup, pick the ACM-CFW kit, both ROM ZIPs and the stick, and click **Prepare**. Confirm **Erase this drive**.
+2. Move the stick to the Mini's 2P port. Unplug the Mini's cable from the PC. Leave the Mini switch ON and click **Next**.
+3. When Setup says **Plug in now**, plug the cable into the PC.
+4. When the Mini shows **DONE - UNPLUG**, unplug it and move the stick back to the PC. Setup detects it, asks where to keep the backup, verifies the files and shows **Setup complete**.
 
-The wizard uses four owner steps and one installation FEL entry. The implemented Windows build imports the reviewed local payloads, including the production pair and NAND-arguments RAM loader. Reproducing those inputs on a stock owner's PC from the supported kit and release code remains a distribution gate. The separately confirmed factory restore uses two FEL entries with a normal boot check between them.
+Four owner steps and one installation FEL entry. **Update stick** verifies the release files and preserves saves and backups. **Restore factory** is separately confirmed and uses two FEL entries, first C and then B, with a normal boot check between them.
 
-## Owner flow
-
-1. Open Setup from one release ZIP. Select the USB stick and the two owner-supplied ROM ZIPs. Setup validates inputs and bootstrap availability before offering any disk write. Confirm erasing the named stick with its model, size and serial or device location shown.
-2. Move the stick to the Mini's 2P port. Follow one screen of model-specific instructions for the data-capable USB-C power connection and power switch. The current setup uses one cable for both power and data with the Mini switched on before attaching the PC end. Setup handles the verified device transition and runs one installer ramdisk. If Windows needs a driver, keep the wizard open through the elevation or device-binding step. [Existing installation sequence](USB-BOOT.md) · [ACM-CFW installation guide](https://acm-cfw.github.io/01_getting_started/1_Installation/).
-3. Wait for the Mini to report the verified result and reboot. Disconnect the PC after Setup reports safe handoff. Subsequent boots use the enhanced system with the stick and factory software without it.
-4. When the stick next returns to Windows, Setup automatically offers to copy the verified backup to the PC. Uninstall is explicit and uses a new, single RAM installer session with the matching factory backup. Runtime updates rewrite the stick only.
-
-Today the three separate jobs are stick staging, the ACM-CFW installer, and the R1b installer. They require two FEL sessions. The target has three owner actions during install (confirm inputs and erase, move/connect the hardware, disconnect after success), one wizard and one FEL session. First-use driver approval, importing legacy bootstrap inputs if required, and the later PC backup copy are additional actions. Exact interaction count depends on the Windows driver proof.
+Setup derives the unshipped installer images from the owner kit and the live factory B tail. The source-packed production ramdisk still needs cabinet qualification.
 
 ## Input and distribution inventory
 

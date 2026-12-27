@@ -72,11 +72,28 @@ printf 'estimated_minutes=%s bytes=%s assumed_bytes_per_second=%s\n' "$ACM_MAINT
 
 if [ "$action" = owner-install ]; then
     progress_stage maint-verify
+    current_b=$(digest "$live_b")
+    current_c=$(digest "$live_c")
+    if [ "$current_b" = "$production_b" ] &&
+       { [ "$current_c" = "$owner_c" ] || [ "$current_c" = "$production_c" ]; }; then
+        if [ ! -e "$install/journal" ]; then printf 'already-installed\n' >"$install/journal"; fi
+        exit 0
+    fi
+    [ "$current_b" = "$factory_b" ] && [ "$current_c" = "$factory_c" ] || exit 12
     plain "$install/allowed-pairs" &&
-        [ "$(digest "$install/allowed-pairs")" = "$production_pairs" ] || exit 12
-    for part in nandb nandc; do plain "$install/target/$part.img" || exit 13; done
-    [ "$(digest "$install/target/nandb.img")" = "$production_b" ] &&
-        [ "$(digest "$install/target/nandc.img")" = "$production_c" ] || exit 13
+        [ "$(digest "$install/allowed-pairs")" = "$owner_pairs" ] || exit 12
+    prefix=$install/nandb.prefix
+    target_c=$install/target/nandc.img
+    plain "$prefix" && [ "$(digest "$prefix")" = "$owner_prefix" ] &&
+        plain "$target_c" && [ "$(digest "$target_c")" = "$owner_c" ] || exit 13
+    prefix_bytes=$(bb wc -c <"$prefix")
+    pending_b=$install/target/nandb.pending
+    (set -C; : >"$pending_b") || exit 13
+    bb cat "$prefix" >"$pending_b" &&
+        bb dd "if=$live_b" "of=$pending_b" "bs=$prefix_bytes" skip=1 seek=1 conv=notrunc &&
+        [ "$(bb wc -c <"$pending_b")" = "$(adapter_size "$live_b")" ] &&
+        [ "$(digest "$pending_b")" = "$production_b" ] || exit 13
+    bb mv -f "$pending_b" "$install/target/nandb.img" || exit 13
     bb sh "${ACM_INSTALL_SCRIPT:-/installer-init.sh}" "$images" "$install" start
     exit 0
 fi
@@ -130,7 +147,7 @@ case "$action" in
     restore-C) part=nandc; before_b=$r1b_b; before_c=$r1b_c; target=$factory_c ;;
     restore-B) part=nandb; before_b=$r1b_b; before_c=$factory_c; target=$factory_b ;;
     owner-restore-C)
-        part=nandc; before_b=$production_b; before_c=$production_c; target=$factory_c
+        part=nandc; before_b=$production_b; before_c=$owner_c; target=$factory_c
         factory=$backup; rollback_source=$install/target
         ;;
     owner-restore-B)

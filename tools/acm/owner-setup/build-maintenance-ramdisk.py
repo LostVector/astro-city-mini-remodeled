@@ -14,23 +14,18 @@ factory_c=173845795aab12589c8c0b3c5249809487fc1026a7f113fcc005db5b70026ddd
 production_b=b5700e2924a09cf59dc1d46055523807b8aeefacc39df6ee205a9f7d9c08a6bf
 production_c=ed73652c7c6e4172b053a124884aab533c125766bdc8de0736d6d7679f95ee8d
 production_pairs=9b79eed71d14def7608f9dcd0733f8f9d1ded4e1eddb30d9795deeb843016d9b
+owner_c=6c5815f0e50f32aa6cb90159bc6382af444f194746524b50d91de4e26788a99e
+owner_prefix=e88c2f74201d0105488cef3aa9b2d22dd9108e4f6906e645fef757d4492f3c34
+owner_pairs=30e38fc30debe9ec2b9df860a5e7c07b0e1b885b69d7c019ef3cd025cef1f1e6
 """
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("template", "busybox", "bootstatus", "output"):
-        parser.add_argument(name, type=Path)
-    args = parser.parse_args()
-    blob = args.template.read_bytes()
-    if acmimg.sha256(blob) != "8fe094daa0f013d8d9f38277e3397f1210250f3363e792740ac7f7244b7a8081":
-        parser.error("unexpected kit template")
-    template = acmimg.parse_uimage(blob, "maintenance")
+def build(template, busybox, bootstatus):
     root = Path(__file__).parent
-    files = {"bin/busybox": args.busybox.read_bytes(), "bootstatus": args.bootstatus.read_bytes()}
+    files = {"bin/busybox": busybox, "bootstatus": bootstatus}
     for name, data in files.items():
         if data[:6] != b"\x7fELF\x01\x01" or data[18:20] != b"\x28\0":
-            parser.error(f"{name} must be ARM ELF")
+            raise ValueError(f"{name} must be ARM ELF")
     scripts = ("maintenance-job.sh", "maintenance-progress.sh", "device-adapter.sh", "installer-init.sh")
     files.update({name: (root / name).read_text(encoding="utf-8").encode() for name in scripts})
     files["init"] = (root / "maintenance-init.sh").read_text(encoding="utf-8").encode()
@@ -44,7 +39,19 @@ def main():
              devminor=0, rdevmajor=major, rdevminor=minor, name=name, data=data)
         for i, (name, mode, data, major, minor) in enumerate(paths, 1)
     ])
-    output = acmimg.build_uimage(template, lzma.compress(archive, check=lzma.CHECK_CRC32, preset=6))
+    return acmimg.build_uimage(template, lzma.compress(archive, check=lzma.CHECK_CRC32, preset=6))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("template", "busybox", "bootstatus", "output"):
+        parser.add_argument(name, type=Path)
+    args = parser.parse_args()
+    blob = args.template.read_bytes()
+    if acmimg.sha256(blob) != "8fe094daa0f013d8d9f38277e3397f1210250f3363e792740ac7f7244b7a8081":
+        parser.error("unexpected kit template")
+    template = acmimg.parse_uimage(blob, "maintenance")
+    output = build(template, args.busybox.read_bytes(), args.bootstatus.read_bytes())
     with args.output.open("xb") as stream:
         stream.write(output)
     print(acmimg.sha256(output))

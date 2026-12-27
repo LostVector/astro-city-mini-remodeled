@@ -16,8 +16,7 @@ function Get-EligibleStick {
             -not $disk.UniqueId -or -not $disk.SerialNumber -or
             @(Get-Partition -DiskNumber $disk.Number).Count -ne 1) { continue }
         $key = @($disk.UniqueId, $disk.SerialNumber, $disk.Path, $disk.Size,
-                 $partition.Offset, $partition.Size,
-                 $volume.DriveLetter) -join '|'
+                 $partition.Offset, $partition.Size) -join '|'
         $hasher = [Security.Cryptography.SHA256]::Create()
         try {
             $hash = $hasher.ComputeHash([Text.Encoding]::UTF8.GetBytes($key))

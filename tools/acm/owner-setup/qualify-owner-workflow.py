@@ -6,12 +6,13 @@ import sys
 import tempfile
 
 from owner_workflow import check_inputs, copy_stage, digest, installed_receipt, INSTALL, JOB
+from owner_payload import materialize
 from setup_image import blank_fat32, mtools, ROOT
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("kit", "vf2", "daytona", "release", "inputs", "manifest", "output"):
+    for name in ("kit", "vf2", "daytona", "release", "assets", "output"):
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
     args.output.mkdir()
@@ -20,9 +21,12 @@ def main():
         stage, volume = root / "stage", root / "volume"
         stage.mkdir()
         volume.mkdir()
-        check_inputs(args.kit, args.vf2, args.daytona, args.release, args.inputs / INSTALL, stage)
+        inputs = root / "generated"
+        materialize(args.kit, args.assets, inputs)
+        check_inputs(args.kit, args.vf2, args.daytona, args.release, inputs / INSTALL, stage)
         copy_stage(stage, volume)
         assert (volume / JOB).read_bytes() == b"owner-install"
+        assert not (volume / INSTALL / "target/nandb.img").exists()
         image = (args.output / "stick.img").resolve()
         blank_fat32(image)
         for folder in volume.iterdir():
@@ -44,8 +48,12 @@ def main():
         assert (volume / "vf2/savedata/VF2/keep.sav").read_bytes() == b"owner save"
         assert installed_receipt(volume)
         print("PASS FAT32 staged files, two save directories and stick-only update", flush=True)
-    subprocess.run([sys.executable, str(ROOT / "run-kit-arm.py"), args.manifest,
-                    args.output / "mock-fel.txt", "--mock"], check=True)
+        review = root / "review"
+        subprocess.run([sys.executable, str(ROOT / "prepare-kit-ram-test.py"), args.kit,
+                        inputs / "u-boot-kit-nandargs.bin", inputs / "kit-owner-setup-uramdisk", review],
+                       check=True)
+        subprocess.run([sys.executable, str(ROOT / "run-kit-arm.py"), review / "fel-review.json",
+                        args.output / "mock-fel.txt", "--mock"], check=True)
 
 
 if __name__ == "__main__":
