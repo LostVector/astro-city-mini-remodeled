@@ -34,7 +34,7 @@ adapter_init || exit 10
 for part in $parts; do adapter_check "$(adapter_path "$part")" || exit 10; done
 plain "$maint/job" || exit 10
 action=$(bb cat "$maint/job")
-case "$action" in dump|restore-C|restore-B|install-checkpoint|install-resume) ;; *) exit 10 ;; esac
+case "$action" in dump|restore-C|restore-B|install-checkpoint|install-resume|owner-install|owner-restore-C|owner-restore-B) ;; *) exit 10 ;; esac
 [ ! -e "$maint/$action.log" ] || exit 11
 exec >>"$maint/$action.log" 2>&1
 trap 'rc=$?; trap - EXIT; printf "exit=%s\n" "$rc"; bb sync; exit "$rc"' EXIT
@@ -57,10 +57,11 @@ c=$(adapter_size "$live_c")
 pair=$((b+c))
 case "$action" in
     dump) budget=$((4*total + 3*pair)) ;;
-    restore-C) budget=$((total + 5*pair + 2*c)) ;;
-    restore-B) budget=$((total + 5*pair + 2*b)) ;;
+    restore-C|owner-restore-C) budget=$((total + 5*pair + 3*c)) ;;
+    restore-B|owner-restore-B) budget=$((total + 5*pair + 3*b)) ;;
     install-checkpoint) budget=$((5*total + 9*pair + 3*c)) ;;
     install-resume) budget=$((2*total + 11*pair + b)) ;;
+    owner-install) budget=$((4*total + 4*pair + 5*c + 3*b)) ;;
 esac
 export ACM_MAINT_TOTAL=$budget
 # Until timed cabinet receipts exist, round up at 2 MiB/s. This puts the
@@ -68,6 +69,27 @@ export ACM_MAINT_TOTAL=$budget
 rate=2097152
 export ACM_MAINT_MINUTES=$(( (budget + 60*rate - 1) / (60*rate) ))
 printf 'estimated_minutes=%s bytes=%s assumed_bytes_per_second=%s\n' "$ACM_MAINT_MINUTES" "$budget" "$rate"
+
+if [ "$action" = owner-install ]; then
+    progress_stage maint-verify
+    plain "$install/allowed-pairs" &&
+        [ "$(digest "$install/allowed-pairs")" = "$production_pairs" ] || exit 12
+    for part in nandb nandc; do plain "$install/target/$part.img" || exit 13; done
+    [ "$(digest "$install/target/nandb.img")" = "$production_b" ] &&
+        [ "$(digest "$install/target/nandc.img")" = "$production_c" ] || exit 13
+    bb sh "${ACM_INSTALL_SCRIPT:-/installer-init.sh}" "$images" "$install" start
+    exit 0
+fi
+
+archive_b=$r1b_b
+archive_c=$r1b_c
+case "$action" in
+    owner-restore-*)
+        backup=$install/backup
+        archive_b=$factory_b
+        archive_c=$factory_c
+        ;;
+esac
 
 if [ "$action" = dump ]; then
     progress_stage dump-1
@@ -99,12 +121,22 @@ for part in $parts; do
     expected=$(bb awk -v file="$part.img" '$2 == file { print $1; n++ } END {exit n != 1}' "$backup/SHA256SUMS") || exit 14
     [ "$(digest "$backup/$part.img")" = "$expected" ] || exit 14
 done
-[ "$(digest "$backup/nandb.img")" = "$r1b_b" ] &&
-    [ "$(digest "$backup/nandc.img")" = "$r1b_c" ] || exit 14
+[ "$(digest "$backup/nandb.img")" = "$archive_b" ] &&
+    [ "$(digest "$backup/nandc.img")" = "$archive_c" ] || exit 14
 
+factory=$maint/factory
+rollback_source=$backup
 case "$action" in
     restore-C) part=nandc; before_b=$r1b_b; before_c=$r1b_c; target=$factory_c ;;
     restore-B) part=nandb; before_b=$r1b_b; before_c=$factory_c; target=$factory_b ;;
+    owner-restore-C)
+        part=nandc; before_b=$production_b; before_c=$production_c; target=$factory_c
+        factory=$backup; rollback_source=$install/target
+        ;;
+    owner-restore-B)
+        part=nandb; before_b=$production_b; before_c=$factory_c; target=$factory_b
+        factory=$backup; rollback_source=$install/target
+        ;;
     install-checkpoint|install-resume)
         for part in nandb nandc; do plain "$install/target/$part.img" || exit 13; done
         [ "$(digest "$install/target/nandb.img")" = "$production_b" ] &&
@@ -134,9 +166,13 @@ case "$action" in
         ;;
 esac
 
-source=$maint/factory/$part.img
+source=$factory/$part.img
 plain "$source" && [ "$(digest "$source")" = "$target" ] || exit 13
 verify "$live_b" "$before_b" && verify "$live_c" "$before_c" || exit 12
+live_expected=$before_b
+if [ "$part" = nandc ]; then live_expected=$before_c; fi
+plain "$rollback_source/$part.img" &&
+    [ "$(digest "$rollback_source/$part.img")" = "$live_expected" ] || exit 13
 progress_stage "maint-write-${part#nand}"
 printf 'write-intent %s %s\n' "$part" "$target"
 bb sync
@@ -146,7 +182,7 @@ if ! adapter_write "$part" "$source" ||
     printf 'rollback-intent %s\n' "$part"
     bb sync
     progress_stage "maint-write-${part#nand}"
-    if adapter_write "$part" "$backup/$part.img" &&
+    if adapter_write "$part" "$rollback_source/$part.img" &&
        progress_stage "maint-verify-${part#nand}" &&
        verify "$live_b" "$before_b" && verify "$live_c" "$before_c"; then exit 20; fi
     exit 21

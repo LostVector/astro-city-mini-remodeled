@@ -38,7 +38,10 @@ def main():
         for key in ("r1b_c", "factory_c", "production_c"):
             values[key] += b"\0" * 4194304
         pins = root / "fixture-pins"
-        pins.write_text("".join(f"{k}={digest(v)}\n" for k, v in values.items()))
+        pairs = (f'{digest(values["factory_c"])} {digest(values["factory_b"])}\n'
+                 f'{digest(values["production_c"])} {digest(values["production_b"])}\n')
+        pins.write_text("".join(f"{k}={digest(v)}\n" for k, v in values.items()) +
+                        f"production_pairs={digest(pairs.encode())}\n")
         parts = [f"nand{x}" for x in "abcdefg"]
         initial = {part: b"unchanged" * 512 for part in parts}
         initial.update(nandb=values["r1b_b"], nandc=values["r1b_c"])
@@ -51,8 +54,7 @@ def main():
         for suffix in ("b", "c"):
             (maint / f"factory/nand{suffix}.img").write_bytes(values[f"factory_{suffix}"])
             (install / f"target/nand{suffix}.img").write_bytes(values[f"production_{suffix}"])
-        (install / "allowed-pairs").write_text(
-            f'{digest(values["factory_c"])} {digest(values["factory_b"])}\n')
+        (install / "allowed-pairs").write_text(pairs)
         env = dict(os.environ, ACM_MAINT_STATE=str(root / "state"), ACM_MAINT_PINS=str(pins),
                    ACM_DEVICE_ADAPTER=str(adapter), ACM_INSTALL_SCRIPT=str(root / "installer-init.sh"),
                    ACM_FIXTURE_BUSYBOX=str(root / "bin/busybox"), ACM_FIXTURE_QEMU="qemu-arm-static",
@@ -78,7 +80,7 @@ def main():
             assert all((live / p).read_bytes() == initial[p] for p in parts if p not in ("nandb", "nandc"))
             fills = [int(line.split()[1]) for line in history.read_text().splitlines()]
             assert fills == sorted(fills), (action, fills)
-            if expected == 0:
+            if expected == 0 and action != "owner-install":
                 assert len(set(fills)) > 1 and fills[-1] == 119, (action, fills)
             print(action, expected)
             log.unlink(missing_ok=True)
@@ -119,6 +121,18 @@ exec qemu-arm-static "$@"
         run("install-checkpoint", 0, "factory_b", "production_c")
         run("install-checkpoint", 12, "factory_b", "production_c")
         run("install-resume", 0, "production_b", "production_c")
+        run("owner-install", 0, "production_b", "production_c")
+        for name in ("journal", "backup", "target-pair"):
+            (install / name).rename(root / f"first-{name}")
+        (live / "nandc").write_bytes(values["r1b_c"])
+        run("owner-install", 12, "production_b", "r1b_c")
+        for suffix in ("b", "c"):
+            (live / f"nand{suffix}").write_bytes(values[f"factory_{suffix}"])
+        run("owner-install", 0, "production_b", "production_c")
+        (maint / "pc-verified").write_text(digest((install / "backup/SHA256SUMS").read_bytes()) + "\n")
+        run("owner-restore-B", 12, "production_b", "production_c")
+        run("owner-restore-C", 0, "production_b", "factory_c")
+        run("owner-restore-B", 0, "factory_b", "factory_c")
 
 
 if __name__ == "__main__":

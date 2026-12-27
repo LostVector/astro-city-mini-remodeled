@@ -69,14 +69,15 @@ for part in nandc nandb; do
 done
 case "$action" in
     start|checkpoint)
-        [ ! -e "$job/journal" ] || exit 11
         live_c=$(digest "$live_c_path")
         live_b=$(digest "$live_b_path")
         bb grep -Fx "$live_c $live_b" "$job/allowed-pairs" >/dev/null || exit 12
         if [ "$live_c" = "$target_c" ] && [ "$live_b" = "$target_b" ]; then
-            record already-installed
+            printf '%s\n' already-installed
+            if [ ! -e "$job/journal" ]; then record already-installed; fi
             exit 0
         fi
+        [ ! -e "$job/journal" ] || exit 11
         bb mkdir "$job/backup" || exit 14
         index=0
         for part in $partitions; do

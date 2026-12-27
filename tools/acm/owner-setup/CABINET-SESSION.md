@@ -18,7 +18,7 @@ The dump has its own entry because the PC archive must be verified while the Min
 
 ### Host and stick setup
 
-Use the same reviewed FEL manifest for each entry. The maintenance ramdisk SHA-256 is `c5a3f24d1f9444409b8aa10de9074985d2e365c337f16d57ec2bfce6ef4e31a6`. Use the pinned #31 kernel and NAND-arguments memboot already recorded in that manifest. The job launcher mounts proc, sysfs, devtmpfs and the designated FAT volume at /boot. It admits no mounted NAND device. The runner executes the same six RAM commands on every approved entry.
+Use the same reviewed FEL manifest for each entry. The maintenance ramdisk SHA-256 is `1b74179ae8068298529407853d4ac1916ecde8a1fe4935238a727dffe42fff41`. Use the pinned #31 kernel and NAND-arguments memboot already recorded in that manifest. The job launcher mounts proc, sysfs, devtmpfs and the designated FAT volume at /boot. It admits no mounted NAND device. The runner executes the same six RAM commands on every approved entry.
 
 ```powershell
 python run-kit-arm.py <maintenance-fel-review.json> <new-receipt.txt>

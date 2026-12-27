@@ -1,6 +1,15 @@
-# Astro City Mini owner setup plan
+﻿# Astro City Mini owner setup plan
 
 **Phase 1 design.** Scope is the original horizontal Astro City Mini. The release target is one Windows wizard, one prepared stick and one RAM-only installer boot. The enhanced stock-menu entries provide VF2, Daytona and save/load with the stick inserted. The no-stick path must reach the factory menu with the owner's stock settings and games. R1b can show a different early logo or status line, so the qualification must distinguish factory software behavior from an identical power-on sequence. Uninstall restores the exact factory boot partitions.
+
+## Current wizard flow
+
+1. Select the kit, both ROM ZIPs, release and local installation inputs, then choose Prepare stick and confirm Erase this drive.
+2. Switch the Mini OFF. Put the stick in port 2P. Unplug the cable at the PC, leave it connected to the Mini, then turn the Mini switch ON. Click Next and plug in when Setup says Plug the PC end in now.
+3. Wait for DONE - UNPLUG, unplug the cable at the PC and switch OFF before removing the stick.
+4. Return the stick to the PC, choose Import backup, and select a PC folder for the verified archive.
+
+The wizard uses four owner steps and one installation FEL entry. The implemented Windows build imports the reviewed local payloads, including the production pair and NAND-arguments RAM loader. Reproducing those inputs on a stock owner's PC from the supported kit and release code remains a distribution gate. The separately confirmed factory restore uses two FEL entries with a normal boot check between them.
 
 ## Owner flow
 

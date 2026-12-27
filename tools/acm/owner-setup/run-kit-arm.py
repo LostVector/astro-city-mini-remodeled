@@ -17,7 +17,10 @@ def main():
     parser.add_argument("manifest", type=Path)
     parser.add_argument("receipt", type=Path)
     parser.add_argument("--run", action="store_true", help="start FEL after explicit approval")
+    parser.add_argument("--mock", action="store_true", help="replay verified commands without USB")
     args = parser.parse_args()
+    if args.run and args.mock:
+        parser.error("select either --run or --mock")
     with args.receipt.open("x", encoding="utf-8") as receipt:
         def log(message):
             line = f"{datetime.now().astimezone().isoformat(timespec='seconds')} {message}"
@@ -49,6 +52,13 @@ def main():
             paths, commands = EXPECTED(manifest)
             for path, digest in paths.items():
                 log(f"SHA-256 verified {digest} {path}")
+            if args.mock:
+                log("LISTENING (mock)")
+                log("MOCK A33 ver rc=0; no USB opened")
+                for argv in commands:
+                    log(f"MOCK rc=0 {argv}")
+                log("PASS six mock RAM-transfer commands")
+                return 0
             if present():
                 raise ValueError("FEL device is already connected")
             processes = command(["tasklist.exe", "/FI", "IMAGENAME eq sunxi-fel-handshake.exe", "/FO", "CSV", "/NH"])
@@ -83,6 +93,7 @@ def main():
             if "AWUSBFEX soc=00001667(A33)" not in version:
                 raise ValueError("unexpected FEL BootROM version")
             for argv in commands:
+                log(f"TRANSFER START {argv[3:5]}")
                 command(argv)
             log("PASS six RAM-transfer commands")
             return 0

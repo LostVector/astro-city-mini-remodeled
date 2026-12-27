@@ -1,6 +1,19 @@
-﻿# Owner setup offline qualification
+﻿# Astro City Mini owner setup
 
-This branch starts from local `main`. All candidate partitions and stick images are regular files. No command in the prototype contacts FEL, opens a raw partition or writes a physical disk. Run the image wizard with Python 3 and Tk, or use `setup_image.py` as the equivalent CLI. The offline image build needs `mformat`, `mcopy` and `mmd` on PATH. The GUI chooses only a new image filename. Physical drive selection, USB binding and installer execution are outside this preview.
+The Windows wizard uses Python 3.12.10 and PyInstaller 6.12.0. Install the pinned build dependencies from requirements-owner-wizard.txt. Run build-owner-wizard.ps1 with a new output folder, then open release/AstroCityMiniSetup/AstroCityMiniSetup.exe. The single-folder package contains host code and manifests. The owner supplies the validated ACM-CFW 20221203 kit, two ROM ZIPs, enhanced USB release tree, and reviewed local installation inputs. Keep them on the PC outside the selected drive.
+
+The local installation inputs have u-boot-kit-nandargs.bin and kit-owner-setup-uramdisk at their root and the pinned allowed-pairs and target B/C files under owner-setup/kit-production. The wizard extracts kernel #31 from the supplied kit. Building the other qualified inputs solely from material available to a first-time stock owner remains a release gate. The Windows format worker supports one existing partition on a removable USB drive between 2 and 32 GiB. Windows prompts for elevation at formatting only. Live Windows formatting, driver binding and single-session cabinet installation remain unverified.
+
+## Owner steps
+
+1. Select the inputs and a removable USB stick. Choose **Prepare stick**, then confirm **Erase this drive**.
+2. Switch the Mini OFF. Put the stick in port 2P. Unplug the cable at the PC, leave it connected to the Mini, then turn the Mini switch ON. Click **Next**. When Setup says **Plug the PC end in now**, plug it in once.
+3. Wait for **DONE - UNPLUG** on the Mini. The estimate is shown on its screen. Unplug the PC cable and switch the Mini off before removing the stick.
+4. Return the stick to the PC and choose **Import backup**. Choose a PC folder. Setup verifies the factory backup and shows **Setup complete. With the stick inserted, the Mini has the enhanced menu. Without it, it boots the stock menu.**
+
+Four owner steps and one FEL entry for the initial install. **Update stick** replaces and verifies the release files while preserving saves and backup. **Restore factory** is separately confirmed. It uses two FEL entries, first C and then B, with a normal boot check between them. Keep the verified PC archive.
+
+For offline qualification, qualify-owner-workflow.py uses mtools to verify every staged file in a disposable FAT32 image, exercises stick-only update and runs the pinned FEL sequence in mock mode. ARM QEMU exercises the device job against regular fixture NAND nodes. Production and owner installation RAM payloads are separate.
 
 ## Builders and bootstatus
 
@@ -17,6 +30,6 @@ Run `python build-partitions.py <factory-backup-directory> <kernel-uImage> <ramd
 - The exact ARM loader manifests record the required names, decompressed lengths, CRC32 and SHA-256 from the two owner sets, with the committed release loader as the required-member source. The prototype validated all four kit inputs and both complete ZIPs (36 VF2 members and 35 Daytona members), then created the offline FAT32 image against a synthetic staged payload in the Linux tooling container. Readback confirmed the normalized ZIPs and two save directories. The image preview was never attached to hardware. The Windows Tk UI and the Windows mtools deployment were not exercised as a packaged release.
 - Windows PnP records show a previously bound FEL device using WinUSB with `oem70.inf`. It was disconnected, so no actual first-use or already-bound timing was measured. Clean Windows still needs connected binding, elevation, disconnect/re-enumeration, identity checks and bundled-tool validation. With a working binding the proposed install still has three main owner actions in one wizard. This preview does not measure completion time.
 
-## Held before the installer write path
+## Cabinet checkpoints
 
-The static mixed-pair decode, U-Boot sandbox FAT checks, owner logo findings and ARM file-backed installer replay are recorded in [the mixed-boot receipt](MIXED-BOOT-RECEIPT.md). The separate [cabinet approval checklist](CABINET-SESSION.md) lists every planned write and readback. The generated owner pair is the default already-installed reference. The current legacy cabinet's full enhanced nandb will be collected read-only during an approved session. No cabinet writes have been performed.
+The static mixed-pair decode, U-Boot sandbox FAT checks, owner logo findings and ARM file-backed installer replay are recorded in [the mixed-boot receipt](MIXED-BOOT-RECEIPT.md). The separate [cabinet approval checklist](CABINET-SESSION.md) lists every planned write and readback. The cabinet checkpoint path and production pair passed hardware acceptance. The single-session owner path passed offline fixtures.

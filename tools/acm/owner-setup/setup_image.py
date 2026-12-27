@@ -86,6 +86,19 @@ def mtools(name, image, *args):
     subprocess.run([executable, "-i", f"{image}@@1048576", *map(str, args)], check=True)
 
 
+def blank_fat32(image):
+    sectors = 2 * 1024**3 // 512
+    start = 2048
+    mbr = bytearray(512)
+    struct.pack_into("<B3sB3sII", mbr, 446, 0, bytes((32,33,0)),
+                     0x0c, bytes((254,255,255)), start, sectors-start)
+    mbr[510:512] = bytes((85,170))
+    with image.open("xb") as stream:
+        stream.write(mbr)
+        stream.truncate(sectors * 512)
+    mtools("mformat", image, "-F", "-T", sectors-start, "-v", "ACM_SETUP", "::")
+
+
 def prepare_image(payload, vf2, daytona, kit, output):
     if output.suffix.lower() != ".img" or output.exists() or output.is_symlink():
         raise ValueError("choose a new .img file")
@@ -99,16 +112,7 @@ def prepare_image(payload, vf2, daytona, kit, output):
         for title, inputs in (("vf2", vf2), ("daytona", daytona)):
             normalize_roms(inputs, release["sets"][title], temp / f"{title}.zip")
         image = temp / "candidate.img"
-        sectors = 2 * 1024**3 // 512
-        start = 2048
-        mbr = bytearray(512)
-        struct.pack_into("<B3sB3sII", mbr, 446, 0, bytes((32,33,0)),
-                         0x0c, bytes((254,255,255)), start, sectors-start)
-        mbr[510:512] = bytes((85,170))
-        with image.open("xb") as stream:
-            stream.write(mbr)
-            stream.truncate(sectors * 512)
-        mtools("mformat", image, "-F", "-T", sectors-start, "-v", "ACM_SETUP", "::")
+        blank_fat32(image)
         for name in ("boot", "vf2"):
             tree = payload / name
             if not tree.is_dir() or tree.is_symlink() or any(p.is_symlink() for p in tree.rglob("*")):
