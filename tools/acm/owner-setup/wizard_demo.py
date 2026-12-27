@@ -75,7 +75,7 @@ def run(setup, backend, manifest, output, create_window):
 
     demo.preflight_result(({key: (True, detail) for key, detail in (
         ("ACM-CFW kit", "Owner kit ZIP"), ("VF2 ROM ZIP", "Validated archive"),
-        ("Daytona ROM ZIP", "Validated archive"), ("Release payload", "usb-release"),
+        ("Daytona ROM ZIP", "Validated archive"), ("Setup files", "Included"),
         ("Backup space", "The backup will be saved beside Setup."),
     )}, None))
     shot("01-preflight")
@@ -104,6 +104,7 @@ def run(setup, backend, manifest, output, create_window):
     demo.action = "restore-choice"
     demo.restore_archives([demo.archive])
     shot("08-restore")
+    demo.action = "owner-install"
     demo.page = 2
     demo.fel_failed("Mock connection timed out.")
     shot("09-connection-error")

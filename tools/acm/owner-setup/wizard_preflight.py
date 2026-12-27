@@ -96,7 +96,7 @@ def scan(folder, scratch):
     release_ok = all((release / name).is_file() for name in (
         "boot/batocera", "vf2/runtime/vf2-acm", "vf2/runtime/daytona-acm",
     ))
-    rows["Release payload"] = (release_ok, "usb-release" if release_ok else
+    rows["Setup files"] = (release_ok, "Included" if release_ok else
                                "Restore the bundled usb-release folder beside Setup.")
     try:
         with tempfile.NamedTemporaryFile(dir=folder):

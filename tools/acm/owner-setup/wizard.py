@@ -147,6 +147,8 @@ class Setup:
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
         if self.body.winfo_reqheight() > self.canvas.winfo_height() + 1:
             self.scrollbar.pack(side="right", fill="y")
+        elif self.scrollbar.winfo_ismapped():
+            self.scrollbar.pack_forget()
 
     def show(self, step, title, summary, forward=None, back=None, next_text="Next", locked=False):
         self.page = step
@@ -156,7 +158,8 @@ class Setup:
         self.wrap_labels.clear()
         self.scrollbar.pack_forget()
         self.canvas.yview_moveto(0)
-        self.steps["text"] = f"STEP {step + 1} OF 6  ·  {STEPS[step].upper()}"
+        restoring = self.action == "restore-choice" or self.action.startswith("owner-restore")
+        self.steps["text"] = "RESTORE FACTORY" if restoring else f"STEP {step + 1} OF 6  ·  {STEPS[step].upper()}"
         self.label(title, (0, 0), "Title.TLabel")
         if summary:
             self.label(summary, (7, 12))
@@ -164,6 +167,14 @@ class Setup:
                             state="normal" if forward else "disabled")
         self.back.configure(command=back or (lambda: None), state="normal" if back else "disabled")
         self.cancel_button.configure(state="disabled" if locked else "normal")
+        if step == 5:
+            self.back.pack_forget()
+            self.cancel_button.pack_forget()
+        else:
+            if not self.back.winfo_manager():
+                self.back.pack(side="left")
+            if not self.cancel_button.winfo_manager():
+                self.cancel_button.pack(side="right", before=self.next)
 
     def label(self, text, pady=(3, 6), style="TLabel"):
         label = ttk.Label(self.body, text=text, wraplength=max(120, self.canvas.winfo_width() - 14),
@@ -384,12 +395,12 @@ class Setup:
             self.progress()
 
     def fel_failed(self, detail):
-        summary = ("A transfer started. Check that the Mini is not installing before you retry. "
-                   if self.transfer_started else "The Mini did not make a FEL connection. ")
+        (self.cache / "connection-ui.log").write_text(detail, encoding="utf-8")
+        summary = "The Mini didn't connect. Select Reconnect, then unplug the Mini's cable from the PC and plug it back in. Leave the Mini switch ON."
+        if self.transfer_started:
+            summary = "Check that the Mini is not still installing. " + summary
         self.transfer_started = False
-        self.error("Connection interrupted",
-                   summary + "Unplug the PC end with the Mini switch ON, then select Reconnect.\n\n" + detail,
-                   self.arm, "Reconnect")
+        self.error("Connection interrupted", summary, self.arm, "Reconnect")
 
     def installing(self):
         self.show(3, "Installing on the Mini",
@@ -512,10 +523,12 @@ class Setup:
             self.label(f"Put your verified factory backup folder here: {self.directory}", style="Bad.TLabel")
             ttk.Button(self.body, text="Check again", command=self.restore).pack(anchor="w")
             return
+        self.label("Backup", (6, 4), "Step.TLabel")
         for path in paths:
             ttk.Radiobutton(self.body, text=path.name, value=str(path), variable=self.archive_choice).pack(anchor="w")
         if len(paths) == 1:
             self.archive_choice.set(str(paths[0]))
+        self.label("USB stick", (12, 4), "Step.TLabel")
         self.stick_list = ttk.Frame(self.body)
         self.stick_list.pack(fill="x")
         self.refresh_sticks(self.serial)
