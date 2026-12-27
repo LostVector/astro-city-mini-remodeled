@@ -17,11 +17,9 @@
 #include "acm_pause_native.h"
 #include "acm_save_pair.h"
 #include "acm_usb_save.h"
-#ifndef MODEL2_ORIGINAL
 #include "acm_frame_deadline.h"
 #ifdef MODEL2_ORIGINAL
 #include "daytona_panel_assists.h"
-#endif
 #endif
 #include "acm_audio_telemetry.h"
 #include "gpu3d_snapshot.h"
