@@ -228,10 +228,10 @@ static void draw_test_text(const char *message, int top)
     static const char alphabet[] = " -ABCDEFGHIJKLMNOPQRSTUVWXYZ'0123456789/";
     static const unsigned short glyphs[] = {
         000000, 000700, 025755, 065656, 074447, 065556, 074647, 074644,
-        074557, 055755, 072227, 071157, 055655, 044447, 057555, 057755,
+        074557, 055755, 072227, 071157, 055655, 044447, 057555, 065555,
         075557, 075744, 075573, 075655, 074717, 072222, 055557, 055552,
         055575, 055255, 055222, 071247, 022000,
-        075557, 026227, 071747, 071717, 055711, 074717, 074757, 071111, 075757, 075717, 011244,
+        075657, 026227, 071747, 071717, 055711, 074617, 074757, 071111, 075757, 075717, 011244,
     };
 
     const int scale = 3;
@@ -322,7 +322,7 @@ static void draw(const char *phase, int fill)
         error[14] = phase[4];
         error[15] = phase[5];
         draw_test_text(error, 393);
-        draw_test_text("SWITCH OFF", 414);
+        draw_test_text("UNPLUG", 414);
         copy_strip();
         return;
     }
@@ -344,7 +344,10 @@ static void draw(const char *phase, int fill)
 int main(int argc, char **argv)
 {
     static unsigned char fixture[1280 * 1440 * 4];
-    if (argc != 6) return 2;
+    if (argc != 6 && argc != 7) return 2;
+#ifdef BOOTSTATUS_MAINT
+    if (argc == 7) maintenance_minutes = atoi(argv[6]);
+#endif
     int early = !s_eq(argv[5], "native");
     fb = fixture;
     fb_len = early ? sizeof fixture : 804 * 486 * 4;
