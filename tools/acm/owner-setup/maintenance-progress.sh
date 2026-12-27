@@ -4,7 +4,7 @@ progress_publish() {
     read -r phase <"$ACM_MAINT_PROGRESS/phase" || return 1
     fill=$(( $1 * 120 / ACM_MAINT_TOTAL ))
     [ "$fill" -lt 120 ] || fill=119
-    printf '%s %s\n' "$phase" "$fill" >"$ACM_MAINT_STATE.new" &&
+    printf '%s %s %s\n' "$phase" "$fill" "$ACM_MAINT_MINUTES" >"$ACM_MAINT_STATE.new" &&
         bb mv -f "$ACM_MAINT_STATE.new" "$ACM_MAINT_STATE"
 }
 

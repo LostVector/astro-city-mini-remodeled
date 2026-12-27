@@ -257,6 +257,10 @@ static void draw_test_text(const char *message, int top)
 
 #endif
 
+#ifdef BOOTSTATUS_MAINT
+static int maintenance_minutes;
+#endif
+
 static void draw(const char *phase, int fill)
 {
     const struct mask *fg = &startup_fg;
@@ -288,8 +292,7 @@ static void draw(const char *phase, int fill)
 #ifdef BOOTSTATUS_MAINT
     const char *label = 0;
     char dump_label[] = "BACKING UP NAND 0/7";
-    if (s_eq(phase, "maint-eta")) label = "ABOUT 20 MIN - DON'T UNPLUG";
-    else if (phase[0] == 'd' && phase[1] == 'u' && phase[2] == 'm' && phase[3] == 'p' && phase[4] == '-') {
+    if (phase[0] == 'd' && phase[1] == 'u' && phase[2] == 'm' && phase[3] == 'p' && phase[4] == '-') {
         dump_label[16] = phase[5];
         label = dump_label;
     }
@@ -301,6 +304,12 @@ static void draw(const char *phase, int fill)
     else if (s_eq(phase, "maint-done")) label = "DONE - UNPLUG";
     if (label) {
         draw_test_text(label, 393);
+        if (maintenance_minutes > 0 && !s_eq(phase, "maint-done")) {
+            char estimate[] = "DON'T UNPLUG - ABOUT 00 MIN";
+            estimate[21] = maintenance_minutes < 10 ? ' ' : '0' + maintenance_minutes / 10;
+            estimate[22] = '0' + maintenance_minutes % 10;
+            draw_test_text(estimate, 414);
+        }
         if (fill >= 0) {
             bar(340 + BAR_WIDTH, 66);
             if (fill > 0) bar(340 + fill, 255);
@@ -572,7 +581,7 @@ static void kmsg_phase_draw(const char *phase, int tenths)
     k_close(fd);
 }
 
-static int parse_state(const char *buf, char *phase, int plen, int *deadline)
+static int parse_state(const char *buf, char *phase, int plen, int *deadline, int *minutes)
 {
     int i = 0, p = 0, d = 0, neg = 0, got = 0;
 
@@ -598,6 +607,14 @@ static int parse_state(const char *buf, char *phase, int plen, int *deadline)
     if (!got)
         return 0;
     *deadline = neg ? -d : d;
+    *minutes = 0;
+    while (buf[i] == ' ' || buf[i] == '\t')
+        i++;
+    while (buf[i] >= '0' && buf[i] <= '9' && *minutes < 100) {
+        *minutes = *minutes * 10 + buf[i] - '0';
+        i++;
+    }
+    if (*minutes > 99) *minutes = 99;
     return p > 0;
 }
 
@@ -768,11 +785,12 @@ static int run(const char *state_path, int flip, int maintenance)
     for (iter = 0; maintenance || iter < 450; iter++) {
         char buf[96];
         int up;
+        int estimate_changed = 0;
 
         if (read_file(state_path, buf, (int)sizeof buf) > 0) {
             char ph[32];
-            int d;
-            if (parse_state(buf, ph, (int)sizeof ph, &d)) {
+            int d, minutes;
+            if (parse_state(buf, ph, (int)sizeof ph, &d, &minutes)) {
                 unsigned i = 0;
                 while (ph[i] && i + 1 < sizeof phase) {
                     phase[i] = ph[i];
@@ -780,6 +798,12 @@ static int run(const char *state_path, int flip, int maintenance)
                 }
                 phase[i] = 0;
                 deadline = d;
+#ifdef BOOTSTATUS_MAINT
+                if (maintenance) {
+                    estimate_changed = minutes != maintenance_minutes;
+                    maintenance_minutes = minutes;
+                }
+#endif
             }
         }
         up = uptime_tenths();
@@ -801,7 +825,7 @@ static int run(const char *state_path, int flip, int maintenance)
                 }
                 last_phase[i] = 0;
             }
-            if (phase_changed || fill != last_fill) {
+            if (phase_changed || fill != last_fill || estimate_changed) {
                 draw(phase, fill);
                 if (phase_changed) kmsg_phase_draw(phase, up);
                 last_fill = fill;

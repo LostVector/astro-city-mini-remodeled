@@ -5,7 +5,7 @@ from pathlib import Path
 
 RAMDISKS = {
     "kit-halt-display-uramdisk": "8fe094daa0f013d8d9f38277e3397f1210250f3363e792740ac7f7244b7a8081",
-    "kit-maintenance-uramdisk": "6c5eb9c7b89189b289d3bfcfa0ac4adc9073a15d7164c41e4e0e08f7627d2e32",
+    "kit-maintenance-uramdisk": "c5a3f24d1f9444409b8aa10de9074985d2e365c337f16d57ec2bfce6ef4e31a6",
 }
 
 

@@ -35,6 +35,8 @@ def main():
         (install / "target").mkdir(parents=True)
         values = {key: (key.ljust(16) * 512).encode()
                   for key in ("r1b_b", "r1b_c", "factory_b", "factory_c", "production_b", "production_c")}
+        for key in ("r1b_c", "factory_c", "production_c"):
+            values[key] += b"\0" * 4194304
         pins = root / "fixture-pins"
         pins.write_text("".join(f"{k}={digest(v)}\n" for k, v in values.items()))
         parts = [f"nand{x}" for x in "abcdefg"]
@@ -92,15 +94,21 @@ def main():
         archive.write_bytes(b"corrupt")
         run("restore-C", 14, "r1b_b", "r1b_c")
         archive.write_bytes(backup)
-        original_adapter = adapter.read_text()
-        adapter.write_text(original_adapter.replace(
-            "local name=$1 source=$2 path",
-            """local name=$1 source=$2 path
-    case "$source" in
-        */factory/nandc.img) printf 'partial-write' | bb dd "of=$(adapter_path "$name")" conv=notrunc; return 1 ;;
-    esac"""))
+        # Fail the second write chunk after the first has changed live NAND C.
+        inject = root / "fault-qemu"
+        inject.write_text('''#!/bin/sh
+case "$*" in
+    *" dd if="*"/factory/nandc.img of="*" skip=1 "*)
+        printf 'second chunk failed\n' >"$ACM_FAULT_RECEIPT"
+        exit 1 ;;
+esac
+exec qemu-arm-static "$@"
+''')
+        inject.chmod(0o755)
+        env.update(ACM_FIXTURE_QEMU=str(inject), ACM_FAULT_RECEIPT=str(root / "fault-receipt"))
         run("restore-C", 20, "r1b_b", "r1b_c")
-        adapter.write_text(original_adapter)
+        assert (root / "fault-receipt").read_text() == "second chunk failed\n"
+        env["ACM_FIXTURE_QEMU"] = "qemu-arm-static"
         run("restore-C", 0, "r1b_b", "factory_c")
         run("restore-B", 0, "factory_b", "factory_c")
         run("install-resume", 12, "factory_b", "factory_c")

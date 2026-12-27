@@ -63,7 +63,11 @@ case "$action" in
     install-resume) budget=$((2*total + 11*pair + b)) ;;
 esac
 export ACM_MAINT_TOTAL=$budget
-if [ "$adapter_mode" = cabinet ]; then progress_stage maint-eta; bb sleep 4; fi
+# Until timed cabinet receipts exist, round up at 2 MiB/s. This puts the
+# observed 13+ minute dump in the right range and keeps the estimate visible.
+rate=2097152
+export ACM_MAINT_MINUTES=$(( (budget + 60*rate - 1) / (60*rate) ))
+printf 'estimated_minutes=%s bytes=%s assumed_bytes_per_second=%s\n' "$ACM_MAINT_MINUTES" "$budget" "$rate"
 
 if [ "$action" = dump ]; then
     progress_stage dump-1

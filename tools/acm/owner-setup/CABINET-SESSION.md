@@ -18,7 +18,7 @@ The dump has its own entry because the PC archive must be verified while the Min
 
 ### Host and stick setup
 
-Use the same reviewed FEL manifest for each entry. The maintenance ramdisk SHA-256 is `6c5eb9c7b89189b289d3bfcfa0ac4adc9073a15d7164c41e4e0e08f7627d2e32`. Use the pinned #31 kernel and NAND-arguments memboot already recorded in that manifest. The job launcher mounts proc, sysfs, devtmpfs and the designated FAT volume at /boot. It admits no mounted NAND device. The runner executes the same six RAM commands on every approved entry.
+Use the same reviewed FEL manifest for each entry. The maintenance ramdisk SHA-256 is `c5a3f24d1f9444409b8aa10de9074985d2e365c337f16d57ec2bfce6ef4e31a6`. Use the pinned #31 kernel and NAND-arguments memboot already recorded in that manifest. The job launcher mounts proc, sysfs, devtmpfs and the designated FAT volume at /boot. It admits no mounted NAND device. The runner executes the same six RAM commands on every approved entry.
 
 ```powershell
 python run-kit-arm.py <maintenance-fel-review.json> <new-receipt.txt>
@@ -58,6 +58,12 @@ Use the original 20261116-164406 factory backup on the PC as the source for the 
 | Production C | /dev/nandc, install checkpoint | ed73652c7c6e4172b053a124884aab533c125766bdc8de0736d6d7679f95ee8d |
 
 Use the journaled installer's checkpoint action for the C-only install and resume for the B write. Capture backup, journal and readback files on the designated session stick and archive them on the PC. Keep installer, restore and rollback activity to the named B/C partitions. If rollback is required, verify the exact source pair for the applicable checkpoint before reopening any target.
+
+Maintenance progress counts bytes across copies, hashes and verification reads. The estimate uses the same per-action byte budget at a provisional 2 MiB/s, calibrated against the dump that was still running at 13 minutes. It stays under the current stage until a terminal screen. Read-only verification often finishes faster than that conservative rate. Uptime-stamped stage lines provide data for recalibration.
+
+The chunked writer preserves the adapter's B/C-only device selection, block-device validation, exact input size check, and non-truncating writes. It advances the seek offset in 4 MiB chunks, then calls sync and flushes the target block buffers. Verification opens and hashes the full device twice, with a fresh block flush before each read. A failed chunk follows the same journal and rollback path as a failed write.
+
+These changes apply to the maintenance RAM payload. The production C and embedded URAMDISK retain the hashes below. The bootstatus read directly from that URAMDISK is the original binary with SHA-256 `bb897ed25e6c1a07b5a179b3e01b32ce5a0d491c8f97f76ef6b171de92f94c00`.
 
 ## Held offline candidate
 
