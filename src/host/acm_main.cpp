@@ -1996,7 +1996,7 @@ int main(int argc,char **argv){
             const unsigned mode=ram[0x10a0], screen=ram[0x3002];
             const bool name_entry=name_entry_steering&&panel_steering.live_name_entry(ram,selector_task_count);
             const unsigned cursor=ram[name_entry?0x139c:0x1468];
-            const bool name_complete=name_entry&&ram[0x13a0]&&ram[0x13a1]&&ram[0x13a2];
+            const bool name_complete=name_entry&&ram[0x13ac]>=3;
             const int steering_menu=name_entry?(name_complete?4:3):mode==18?daytona_panel_steering::live_selector(
                 ram,selector_task_count,[&](uint32_t address){return machine.peek32(address);}):0;
             const unsigned panel=unsigned(~machine.m_in2)&3;
