@@ -8,12 +8,14 @@ The new production C boots the same #31 kernel and uses the same init as the rev
 
 ## Owner steps
 
-1. Plug the stick into the PC. Open Setup, pick the ACM-CFW kit, both ROM ZIPs and the stick, and click **Prepare**. Confirm **Erase this drive**.
-2. Move the stick to the Mini's 2P port. Unplug the Mini's cable from the PC. Leave the Mini switch ON and click **Next**.
-3. When Setup says **Plug in now**, plug the cable into the PC.
-4. When the Mini shows **DONE - UNPLUG**, unplug it and move the stick back to the PC. Setup detects it, asks where to keep the backup, verifies the files and shows **Setup complete**.
+1. Put the ACM-CFW 20221203 kit ZIP or extracted kit and both ROM ZIPs beside Setup. Open Setup and check the preflight results.
+2. Plug in a removable USB stick of at least 2 GB. Select it and confirm **Erase this drive**.
+3. When Setup is listening, move the stick to the Mini’s 2P port, unplug the Mini’s cable from the PC with the Mini switch ON, then plug the cable back into the PC.
+4. When the Mini shows **DONE - UNPLUG**, unplug it and return the stick to the PC.
+5. Setup verifies the factory backup automatically in **Astro City Mini backup <date>** beside Setup.
+6. At **Setup complete**, the Mini boots stock without the stick and into the enhanced menu with the stick in 2P.
 
-Four owner steps and one installation FEL entry. **Update stick** verifies the release files and preserves saves and backups. **Restore factory** is separately confirmed and uses two FEL entries, first C and then B, with a normal boot check between them.
+The wizard uses one install FEL entry. An existing completed stick receipt enables a stick-only update. **Restore factory** is separate from the install and checks verified archive folders beside Setup. It restores C first and asks for a stock boot check before restoring B.
 
 ## Builders and bootstatus
 
