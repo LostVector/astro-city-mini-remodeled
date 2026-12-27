@@ -11,6 +11,7 @@ import threading
 import tkinter as tk
 from tkinter import messagebox, ttk
 from datetime import date
+import ctypes
 
 from owner_payload import materialize
 from owner_workflow import (
@@ -59,6 +60,21 @@ def next_archive(directory):
     return path
 
 
+def aware_window():
+    if sys.platform == "win32":
+        try:
+            ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+        except AttributeError:
+            ctypes.windll.user32.SetProcessDPIAware()
+    return tk.Tk()
+
+
+def window_size(root, screen=None):
+    scaling = max(1, float(root.tk.call("tk", "scaling")) / (96 / 72))
+    screen_width, screen_height = screen or (root.winfo_screenwidth(), root.winfo_screenheight())
+    return min(round(760 * scaling), screen_width - 60), min(round(575 * scaling), screen_height - 95)
+
+
 class Setup:
     def __init__(self, root, directory=SETUP):
         self.root = root
@@ -81,8 +97,9 @@ class Setup:
         self.transfer_started = False
         self.polling = False
         self.root.title("Astro City Mini Setup")
-        self.root.geometry("760x575")
-        self.root.minsize(720, 550)
+        width, height = window_size(root)
+        self.root.geometry(f"{width}x{height}")
+        self.root.minsize(min(530, width), min(400, height))
         self.root.protocol("WM_DELETE_WINDOW", self.cancel)
         style = ttk.Style(root)
         style.theme_use("clam")
@@ -99,11 +116,21 @@ class Setup:
         self.steps = ttk.Label(frame, style="Step.TLabel")
         self.steps.pack(anchor="w")
         ttk.Separator(frame).pack(fill="x", pady=(10, 12))
-        self.body = ttk.Frame(frame)
-        self.body.pack(fill="both", expand=True)
-        ttk.Separator(frame).pack(fill="x", pady=(8, 12))
         self.nav = ttk.Frame(frame)
-        self.nav.pack(fill="x")
+        self.nav.pack(side="bottom", fill="x")
+        ttk.Separator(frame).pack(side="bottom", fill="x", pady=(8, 12))
+        region = ttk.Frame(frame)
+        region.pack(fill="both", expand=True)
+        self.canvas = tk.Canvas(region, highlightthickness=0, background=style.lookup("TFrame", "background"))
+        self.canvas.pack(side="left", fill="both", expand=True)
+        self.scrollbar = ttk.Scrollbar(region, orient="vertical", command=self.canvas.yview)
+        self.canvas.configure(yscrollcommand=self.scrollbar.set)
+        self.body = ttk.Frame(self.canvas)
+        self.view = self.canvas.create_window(0, 0, window=self.body, anchor="nw")
+        self.canvas.bind("<Configure>", self.fit_body)
+        self.body.bind("<Configure>", self.refresh_scroll)
+        self.root.bind("<MouseWheel>", lambda event: self.canvas.yview_scroll(-event.delta // 120, "units"))
+        self.wrap_labels = []
         self.back = ttk.Button(self.nav, text="Back")
         self.back.pack(side="left")
         self.cancel_button = ttk.Button(self.nav, text="Cancel", command=self.cancel)
@@ -111,13 +138,26 @@ class Setup:
         self.next = ttk.Button(self.nav, text="Next", style="Next.TButton")
         self.next.pack(side="right", padx=8)
 
+    def fit_body(self, event):
+        self.canvas.itemconfigure(self.view, width=event.width)
+        for label in self.wrap_labels:
+            label.configure(wraplength=max(120, event.width - 14))
+
+    def refresh_scroll(self, _event=None):
+        self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+        if self.body.winfo_reqheight() > self.canvas.winfo_height() + 1:
+            self.scrollbar.pack(side="right", fill="y")
+
     def show(self, step, title, summary, forward=None, back=None, next_text="Next", locked=False):
         self.page = step
         self.serial += 1
         for child in self.body.winfo_children():
             child.destroy()
+        self.wrap_labels.clear()
+        self.scrollbar.pack_forget()
+        self.canvas.yview_moveto(0)
         self.steps["text"] = f"STEP {step + 1} OF 6  ·  {STEPS[step].upper()}"
-        ttk.Label(self.body, text=title, style="Title.TLabel").pack(anchor="w")
+        self.label(title, (0, 0), "Title.TLabel")
         if summary:
             self.label(summary, (7, 12))
         self.next.configure(text=next_text, command=forward or (lambda: None),
@@ -126,8 +166,10 @@ class Setup:
         self.cancel_button.configure(state="disabled" if locked else "normal")
 
     def label(self, text, pady=(3, 6), style="TLabel"):
-        label = ttk.Label(self.body, text=text, wraplength=665, justify="left", style=style)
+        label = ttk.Label(self.body, text=text, wraplength=max(120, self.canvas.winfo_width() - 14),
+                          justify="left", style=style)
         label.pack(anchor="w", pady=pady)
+        self.wrap_labels.append(label)
         return label
 
     def progress(self, variable=None):
@@ -207,7 +249,7 @@ class Setup:
         self.action = "owner-install"
         self.selected.set("")
         self.show(1, "Choose your USB stick",
-                  "Everything on the selected stick will be erased. Setup can also update a stick it has already installed.",
+                  "Everything on the selected stick will be erased.",
                   back=self.welcome)
         self.stick_list = ttk.Frame(self.body)
         self.stick_list.pack(fill="x")
@@ -408,7 +450,7 @@ class Setup:
     def save_backup(self, volume):
         path = next_archive(self.directory)
         self.show(4, "Saving your factory backup",
-                  f"Setup is copying and verifying all seven NAND images.\n\n{path}", locked=True)
+                  f"Setup is copying and verifying all seven NAND images.\n\nSaving beside Setup in: {path.name}", locked=True)
         progress = tk.IntVar()
         self.progress(progress)
         source = volume / INSTALL / "backup"
@@ -438,7 +480,7 @@ class Setup:
         self.transfer_started = False
         self.show(5, "Setup complete", summary, self.root.destroy, next_text="Finish")
         if self.archive:
-            self.label(f"Verified backup\n{self.archive}")
+            self.label(f"Saved beside Setup in: {self.archive.name}")
             ttk.Button(self.body, text="Open folder", command=lambda: self.open_folder(self.archive)).pack(anchor="w", pady=8)
 
     def restore(self):
@@ -534,7 +576,7 @@ class Setup:
 
 
 def main():
-    root = tk.Tk()
+    root = aware_window()
     wizard = Setup(root)
     wizard.welcome()
     root.mainloop()
@@ -547,6 +589,6 @@ if __name__ == "__main__":
         materialize(Path(sys.argv[2]), ROOT / "owner-assets", Path(sys.argv[3]))
     elif sys.argv[1:2] == ["--offline-demo"] and len(sys.argv) == 4:
         from wizard_demo import run
-        run(Setup, backend, Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve())
+        run(Setup, backend, Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve(), aware_window)
     else:
         main()

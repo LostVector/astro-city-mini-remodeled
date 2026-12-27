@@ -1,5 +1,6 @@
 """Frozen wizard walkthrough using a mock stick and the reviewed FEL mock."""
 import base64
+import os
 from pathlib import Path
 import subprocess
 import tkinter as tk
@@ -13,13 +14,18 @@ Add-Type @'
 using System;
 using System.Runtime.InteropServices;
 public static class Capture {{
+  [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr w, out Rect r);
+  [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr w, int attribute, out Rect r, int size);
   public struct Rect {{ public int left, top, right, bottom; }}
 }}
 '@
+$null=[Capture]::SetThreadDpiAwarenessContext([IntPtr](-4))
 $w=[IntPtr]{hwnd}
 $r=New-Object Capture+Rect
 if (![Capture]::GetWindowRect($w,[ref]$r)) {{ exit 1 }}
+$visible=New-Object Capture+Rect
+if ([Capture]::DwmGetWindowAttribute($w,9,[ref]$visible,16) -eq 0) {{ $r=$visible }}
 $bmp=[System.Drawing.Bitmap]::new($r.right-$r.left,$r.bottom-$r.top)
 $g=[System.Drawing.Graphics]::FromImage($bmp)
 $g.CopyFromScreen($r.left,$r.top,0,0,$bmp.Size)
@@ -32,12 +38,13 @@ $bmp.Dispose()
                    check=True, creationflags=subprocess.CREATE_NO_WINDOW, timeout=15)
 
 
-def run(setup, backend, manifest, output):
+def run(setup, backend, manifest, output, create_window):
     import time
 
     output.mkdir()
-    root = tk.Tk()
-    root.geometry("760x575+80+80")
+    root = create_window()
+    scale = float(os.environ.get("ACM_WIZARD_DEMO_SCALE", "1"))
+    root.tk.call("tk", "scaling", (96 / 72) * scale)
     root.attributes("-topmost", True)
     mock_stick = {"Identity": "mock", "Letter": "R", "Size": 16*1024**3,
                   "Model": "Mock USB stick", "PartitionSize": 16*1024**3}
@@ -54,9 +61,14 @@ def run(setup, backend, manifest, output):
             super().progress(self.demo_progress)
 
     demo = Demo(root, output.parent)
+    from wizard import window_size
+    width, height = window_size(root, (1366, 768))
+    root.geometry(f"{width}x{height}+25+25")
 
     def shot(name):
         root.update()
+        assert demo.nav.winfo_ismapped() and demo.nav.winfo_rooty() + demo.nav.winfo_height() <= (
+            root.winfo_rooty() + root.winfo_height()), name
         time.sleep(.12)
         hwnd = int(root.wm_frame(), 16)
         capture(hwnd, output / f"{name}.png")
@@ -83,7 +95,8 @@ def run(setup, backend, manifest, output):
     shot("05-installing")
     demo.archive = demo.directory / "Astro City Mini backup 2026-12-27"
     demo.show(4, "Saving your factory backup",
-              f"Setup is copying and verifying all seven NAND images.\n\n{demo.archive}", locked=True)
+              f"Setup is copying and verifying all seven NAND images.\n\nSaving beside Setup in: {demo.archive.name}",
+              locked=True)
     demo.progress(tk.IntVar(value=56))
     shot("06-backup")
     demo.done()
