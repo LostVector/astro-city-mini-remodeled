@@ -1907,6 +1907,7 @@ int main(int argc,char **argv){
     daytona_panel_steering panel_steering;
     const unsigned selector_task_count=machine.peek32(0x02802444);
     daytona_panel_pedals panel_pedals(std::chrono::duration<float>(tick_period).count());
+    const bool name_entry_steering=std::getenv("DAYTONA_PANEL_NAME_ENTRY")!=nullptr;
     const char *steering_receipt=std::getenv("ACM_STEER_RECEIPT");
     std::unique_ptr<FILE,decltype(&std::fclose)> steering_log(
         cabinet_steering&&steering_receipt?std::fopen(steering_receipt,"w"):nullptr,&std::fclose);
@@ -1992,8 +1993,11 @@ int main(int argc,char **argv){
 #ifdef MODEL2_ORIGINAL
         const int direction=bool(machine.m_in2&1)-bool(machine.m_in2&2);
         if(cabinet_steering){
-            const unsigned mode=ram[0x10a0], screen=ram[0x3002], cursor=ram[0x1468];
-            const int steering_menu=mode==18?daytona_panel_steering::live_selector(
+            const unsigned mode=ram[0x10a0], screen=ram[0x3002];
+            const bool name_entry=name_entry_steering&&panel_steering.live_name_entry(ram,selector_task_count);
+            const unsigned cursor=ram[name_entry?0x139c:0x1468];
+            const bool name_complete=name_entry&&ram[0x13a0]&&ram[0x13a1]&&ram[0x13a2];
+            const int steering_menu=name_entry?(name_complete?4:3):mode==18?daytona_panel_steering::live_selector(
                 ram,selector_task_count,[&](uint32_t address){return machine.peek32(address);}):0;
             const unsigned panel=unsigned(~machine.m_in2)&3;
             const int input_adc=steering;
@@ -2001,7 +2005,7 @@ int main(int argc,char **argv){
             // The transmission screen then starts from its own guest cursor.
             if(mode!=18||steering_menu)
                 steering=panel_steering.apply(steering,direction,steering_menu,panel==3,cursor);
-            if(steering_log&&(mode==18||last_logged_selection_mode)){
+            if(steering_log&&(mode==18||name_entry||last_logged_selection_mode)){
                 const auto state=panel_steering.debounce();
                 std::fprintf(steering_log.get(),
                     "ACM_STEER tick=%llu panel=%u dir=%d adc_in=%d adc_out=%d guest=%u,%u screen=%u selected=%u cursor=%u mode=%u phase=%u choice=%d held=%d repeat=%d centered=%d opposite=%d live=%d tx=%u\n",
