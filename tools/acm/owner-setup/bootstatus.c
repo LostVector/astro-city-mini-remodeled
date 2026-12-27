@@ -15,6 +15,7 @@ typedef unsigned int u32;
 static unsigned char *fb;
 static unsigned fb_len, fb_stride, pixel_bytes = 4;
 static int fb_xoff, fb_yoff, swap_rb, orientation = 1;
+static int status_x_offset;
 static u32 canvas[STRIP_H][STRIP_W];
 static u32 clean_snapshot[STRIP_H][STRIP_W];
 static int has_clean_snapshot;
@@ -114,12 +115,12 @@ static int snapshot_strip(void)
     return hash == 0x72e19a25u || hash == 0xc6c28764u;
 }
 
-static void copy_strip(void)
+static void copy_strip(int x_offset)
 {
     for (int y = 0; y < STRIP_H; ++y) {
         for (int x = 0; x < STRIP_W; ++x) {
             int px, py;
-            panel_to_fb(x + STRIP_X, y + STRIP_Y, &px, &py);
+            panel_to_fb(x + STRIP_X + x_offset, y + STRIP_Y, &px, &py);
             unsigned offset = (unsigned)(fb_yoff + py) * fb_stride +
                               (unsigned)(fb_xoff + px) * pixel_bytes;
             store_color(offset, native_color(canvas[y][x]));
@@ -393,20 +394,20 @@ static void draw(const char *phase, int fill)
     }
     if (s_eq(phase, "test-halt")) {
         draw_test_halt();
-        copy_strip();
+        copy_strip(0);
         return;
     }
 #ifdef BOOTSTATUS_DIAG
     if (s_eq(phase, "diag")) {
         draw_test_text("DIAGNOSTIC RUNNING", 393);
         draw_test_text("DON'T TOUCH CONTROLS", 414);
-        copy_strip();
+        copy_strip(0);
         return;
     }
 #endif
 #ifdef BOOTSTATUS_MAINT
     if (maintenance_active && maintenance_draw(phase, fill)) {
-        copy_strip();
+        copy_strip(0);
         return;
     }
 #endif
@@ -417,7 +418,8 @@ static void draw(const char *phase, int fill)
         bar(BAR_LEFT + BAR_WIDTH, 66);
         if (fill > 0) bar(BAR_LEFT + fill, 255);
     }
-    copy_strip();
+    /* Move the entire strip in the early layout so wide masks keep their edges. */
+    copy_strip(status_x_offset);
 }
 
 #ifdef BOOTSTATUS_HOST_TEST
@@ -436,6 +438,7 @@ int main(int argc, char **argv)
     }
 #endif
     int early = !s_eq(argv[5], "native");
+    if (early) status_x_offset = (EARLY_VISIBLE_COLS - PANEL_W) / 2;
 #ifdef BOOTSTATUS_MAINT
     if (early) maintenance_center = EARLY_VISIBLE_COLS / 2;
 #endif
@@ -811,6 +814,7 @@ static int fb_open(int flip)
 
     landscape = var.xres == PANEL_W;
     orientation = (landscape ? 0 : 1) + (flip ? 2 : 0);
+    if (early) status_x_offset = (EARLY_VISIBLE_COLS - PANEL_W) / 2;
 #ifdef BOOTSTATUS_MAINT
     if (early) maintenance_center = EARLY_VISIBLE_COLS / 2;
 #endif

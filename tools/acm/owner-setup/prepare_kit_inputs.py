@@ -7,7 +7,7 @@ RAMDISKS = {
     "kit-owner-restore-uramdisk": "11c0164f88b249eb50c91682cb3b7f86033e6ad813ea679b862f60139c9f3487",
     "kit-halt-display-uramdisk": "8fe094daa0f013d8d9f38277e3397f1210250f3363e792740ac7f7244b7a8081",
     "kit-maintenance-uramdisk": "1b74179ae8068298529407853d4ac1916ecde8a1fe4935238a727dffe42fff41",
-    "kit-owner-setup-uramdisk": "5a06df36770ff10c12ede61fa35e2d0dfdb2fd4ccf6ffadfcf91129f46e4a7a5",
+    "kit-owner-setup-uramdisk": "96f1639e01c27f5e21e97a31602fff8fa23849515b6115a53672a89bf5f00332",
 }
 
 
