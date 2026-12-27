@@ -65,10 +65,13 @@ case "$action" in
     owner-restore) budget=$((total + 9*pair)) ;;
 esac
 export ACM_MAINT_TOTAL=$budget
-# Until timed cabinet receipts exist, round up at 2 MiB/s. This puts the
-# observed 13+ minute dump in the right range and keeps the estimate visible.
-rate=2097152
+# Cabinet owner restore receipt: 554,958,848 counted bytes in about 62 s.
+# Round up at 9 MB/s, with one extra minute on the write-heavy install.
+rate=9000000
 export ACM_MAINT_MINUTES=$(( (budget + 60*rate - 1) / (60*rate) ))
+if [ "$action" = owner-install ]; then
+    ACM_MAINT_MINUTES=$((ACM_MAINT_MINUTES + 1))
+fi
 printf 'estimated_minutes=%s bytes=%s assumed_bytes_per_second=%s\n' "$ACM_MAINT_MINUTES" "$budget" "$rate"
 
 if [ "$action" = owner-install ]; then

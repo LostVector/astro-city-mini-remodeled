@@ -151,7 +151,7 @@ static void draw_mask(const struct mask *mask, u32 fg)
     }
 }
 
-enum { BAR_WIDTH = 120, WAIT_GOAL = 60, DISK_GOAL = 114 };
+enum { BAR_WIDTH = 120, BAR_LEFT = (PANEL_W - BAR_WIDTH) / 2, WAIT_GOAL = 60, DISK_GOAL = 114 };
 
 struct progress {
     int fill, anchor_fill, start, deadline, goal;
@@ -190,7 +190,7 @@ static void bar(int end, unsigned alpha)
 {
     for (int y = 436; y <= 439; ++y) {
         int inset = y == 436 || y == 439;
-        for (int x = 340 + inset; x <= end - inset; ++x)
+        for (int x = BAR_LEFT + inset; x <= end - inset; ++x)
             blend_pixel(x, y, 0xffffff, alpha);
     }
 }
@@ -223,7 +223,7 @@ static void draw_test_halt(void)
 }
 
 #if defined(BOOTSTATUS_DIAG) || defined(BOOTSTATUS_MAINT)
-static void draw_test_text(const char *message, int top)
+static unsigned text_glyph(char c)
 {
     static const char alphabet[] = " -ABCDEFGHIJKLMNOPQRSTUVWXYZ'0123456789/";
     static const unsigned short glyphs[] = {
@@ -234,20 +234,35 @@ static void draw_test_text(const char *message, int top)
         075657, 026227, 071747, 071717, 055711, 074617, 074757, 071111, 075757, 075717, 011244,
     };
 
-    const int scale = 3;
-    unsigned length = 0;
-    while (message[length]) ++length;
-    const int left = (800 - (length * 4 - 1) * scale) / 2;
+    unsigned index = 0;
+    while (alphabet[index] && alphabet[index] != c)
+        ++index;
+    return alphabet[index] ? glyphs[index] : 0;
+}
 
-    for (unsigned i = 0; i < length; ++i) {
-        unsigned index = 0;
-        while (alphabet[index] && alphabet[index] != message[i])
-            ++index;
-        if (!alphabet[index])
-            continue;
+static void draw_test_text(const char *message, int top)
+{
+    const int scale = 3;
+    int first = -1, last = 0;
+    for (int i = 0; message[i]; ++i) {
+        unsigned glyph = text_glyph(message[i]);
+        for (int x = 0; x < 3; ++x) {
+            if (!(glyph & (044444u >> x))) continue;
+            int column = i * 4 + x;
+            if (first < 0) first = column;
+            last = column;
+        }
+    }
+    if (first < 0) return;
+    /* Center the actual ink on the track, in logical panel coordinates.
+     * copy_strip applies the same panel-to-framebuffer transform to both. */
+    const int left = BAR_LEFT + BAR_WIDTH / 2 - ((first + last + 1) * scale - 1) / 2;
+
+    for (unsigned i = 0; message[i]; ++i) {
+        unsigned glyph = text_glyph(message[i]);
         for (int y = 0; y < 5; ++y)
             for (int x = 0; x < 3; ++x)
-                if (glyphs[index] & (1u << ((4 - y) * 3 + 2 - x)))
+                if (glyph & (1u << ((4 - y) * 3 + 2 - x)))
                     for (int dy = 0; dy < scale; ++dy)
                         for (int dx = 0; dx < scale; ++dx)
                             blend_pixel(left + (i * 4 + x) * scale + dx,
@@ -311,8 +326,8 @@ static void draw(const char *phase, int fill)
             draw_test_text(estimate, 414);
         }
         if (fill >= 0) {
-            bar(340 + BAR_WIDTH, 66);
-            if (fill > 0) bar(340 + fill, 255);
+            bar(BAR_LEFT + BAR_WIDTH, 66);
+            if (fill > 0) bar(BAR_LEFT + fill, 255);
         }
         copy_strip();
         return;
@@ -331,8 +346,8 @@ static void draw(const char *phase, int fill)
     draw_mask(fg, 0xffffff);
     if (fill >= 0) {
         draw_mask(&bar_shadow, 0x131124);
-        bar(340 + BAR_WIDTH, 66);
-        if (fill > 0) bar(340 + fill, 255);
+        bar(BAR_LEFT + BAR_WIDTH, 66);
+        if (fill > 0) bar(BAR_LEFT + fill, 255);
     }
     copy_strip();
 }
