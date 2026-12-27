@@ -8,6 +8,7 @@
 #define PANEL_H 480
 #define FB_W    480
 #define FB_H    800
+#define EARLY_VISIBLE_COLS 720
 
 typedef unsigned int u32;
 #include "drv_display.h"
@@ -222,7 +223,7 @@ static void draw_test_halt(void)
     }
 }
 
-#if defined(BOOTSTATUS_DIAG) || defined(BOOTSTATUS_MAINT)
+#ifdef BOOTSTATUS_DIAG
 static unsigned text_glyph(char c)
 {
     static const char alphabet[] = " -ABCDEFGHIJKLMNOPQRSTUVWXYZ'0123456789/";
@@ -273,7 +274,105 @@ static void draw_test_text(const char *message, int top)
 #endif
 
 #ifdef BOOTSTATUS_MAINT
-static int maintenance_minutes;
+struct maint_mask {
+    short x, y, w, h;
+    const unsigned char *data;
+};
+struct maint_piece {
+    int advance;
+    struct maint_mask fg, shadow;
+};
+#include <maint-data.h>
+
+static int maintenance_minutes, maintenance_active;
+static int maintenance_center = PANEL_W / 2;
+
+static void maintenance_bar(int fill, unsigned alpha)
+{
+    int left = maintenance_center - BAR_WIDTH / 2;
+    for (int y = 436; y <= 439; ++y) {
+        int inset = y == 436 || y == 439;
+        for (int x = left + inset; x <= left + fill - inset; ++x)
+            blend_pixel(x, y, 0xffffff, alpha);
+    }
+}
+
+static void maintenance_line(const struct maint_piece *const *pieces, int count, int baseline)
+{
+    int advance = 0, min = PANEL_W, max = -PANEL_W;
+    for (int i = 0; i < count; ++i) {
+        int first = advance + pieces[i]->fg.x;
+        int last = first + pieces[i]->fg.w;
+        if (first < min) min = first;
+        if (last > max) max = last;
+        advance += pieces[i]->advance;
+    }
+    int origin = maintenance_center - (min + max) / 2;
+    for (int shadow = 1; shadow >= 0; --shadow) {
+        int pos = origin;
+        for (int i = 0; i < count; ++i) {
+            const struct maint_mask *mask = shadow ? &pieces[i]->shadow : &pieces[i]->fg;
+            for (int row = 0; row < mask->h; ++row) {
+                int y = baseline + mask->y + row;
+                if (y < STRIP_Y || y >= STRIP_Y + STRIP_H) continue;
+                for (int col = 0; col < mask->w; ++col) {
+                    int x = pos + mask->x + col;
+                    unsigned alpha = mask->data[row * mask->w + col];
+                    if (alpha && x >= STRIP_X && x < STRIP_X + STRIP_W)
+                        blend_pixel(x, y, shadow ? 0x131124 : 0xffffff, alpha);
+                }
+            }
+            pos += pieces[i]->advance;
+        }
+    }
+}
+
+static int maintenance_draw(const char *phase, int fill)
+{
+    const struct maint_piece *line[4];
+    int count = 1;
+    int failed = phase[0] == 'e' && phase[1] == 'r' && phase[2] == 'r' &&
+        phase[3] == '-' && phase[4] >= '0' && phase[4] <= '9' &&
+        phase[5] >= '0' && phase[5] <= '9';
+    int done = s_eq(phase, "maint-done");
+    if (phase[0] == 'd' && phase[1] == 'u' && phase[2] == 'm' && phase[3] == 'p' &&
+        phase[4] == '-' && phase[5] >= '1' && phase[5] <= '7') {
+        line[0] = &maint_dump;
+        line[1] = maint_digits[phase[5] - '0'];
+        line[2] = &maint_slash;
+        line[3] = maint_digits[7];
+        count = 4;
+    } else if (s_eq(phase, "disk")) line[0] = &maint_disk;
+    else if (s_eq(phase, "maint-verify")) line[0] = &maint_verify;
+    else if (s_eq(phase, "maint-write-c")) line[0] = &maint_write_c;
+    else if (s_eq(phase, "maint-write-b")) line[0] = &maint_write_b;
+    else if (s_eq(phase, "maint-verify-c")) line[0] = &maint_verify_c;
+    else if (s_eq(phase, "maint-verify-b")) line[0] = &maint_verify_b;
+    else if (done) line[0] = &maint_done;
+    else if (failed) {
+        line[0] = &maint_failed;
+        line[1] = maint_digits[phase[4] - '0'];
+        line[2] = maint_digits[phase[5] - '0'];
+        count = 3;
+    } else return 0;
+    maintenance_line(line, count, 403);
+    if (failed) {
+        line[0] = &maint_unplug;
+        maintenance_line(line, 1, 431);
+        return 1;
+    }
+    if (maintenance_minutes > 0 && !done) {
+        count = 0;
+        line[count++] = &maint_estimate;
+        if (maintenance_minutes >= 10) line[count++] = maint_digits[maintenance_minutes / 10];
+        line[count++] = maint_digits[maintenance_minutes % 10];
+        line[count++] = &maint_minutes;
+        maintenance_line(line, count, 431);
+    }
+    maintenance_bar(BAR_WIDTH, 66);
+    if (fill > 0) maintenance_bar(fill, 255);
+    return 1;
+}
 #endif
 
 static void draw(const char *phase, int fill)
@@ -305,39 +404,7 @@ static void draw(const char *phase, int fill)
     }
 #endif
 #ifdef BOOTSTATUS_MAINT
-    const char *label = 0;
-    char dump_label[] = "BACKING UP NAND 0/7";
-    if (phase[0] == 'd' && phase[1] == 'u' && phase[2] == 'm' && phase[3] == 'p' && phase[4] == '-') {
-        dump_label[16] = phase[5];
-        label = dump_label;
-    }
-    else if (s_eq(phase, "maint-verify")) label = "VERIFYING BACKUP";
-    else if (s_eq(phase, "maint-write-c")) label = "WRITING NAND C";
-    else if (s_eq(phase, "maint-write-b")) label = "WRITING NAND B";
-    else if (s_eq(phase, "maint-verify-c")) label = "VERIFYING NAND C";
-    else if (s_eq(phase, "maint-verify-b")) label = "VERIFYING NAND B";
-    else if (s_eq(phase, "maint-done")) label = "DONE - UNPLUG";
-    if (label) {
-        draw_test_text(label, 393);
-        if (maintenance_minutes > 0 && !s_eq(phase, "maint-done")) {
-            char estimate[] = "DON'T UNPLUG - ABOUT 00 MIN";
-            estimate[21] = maintenance_minutes < 10 ? ' ' : '0' + maintenance_minutes / 10;
-            estimate[22] = '0' + maintenance_minutes % 10;
-            draw_test_text(estimate, 414);
-        }
-        if (fill >= 0) {
-            bar(BAR_LEFT + BAR_WIDTH, 66);
-            if (fill > 0) bar(BAR_LEFT + fill, 255);
-        }
-        copy_strip();
-        return;
-    }
-    if (phase[0] == 'e' && phase[1] == 'r' && phase[2] == 'r' && phase[3] == '-') {
-        char error[] = "FAILED - CODE 00";
-        error[14] = phase[4];
-        error[15] = phase[5];
-        draw_test_text(error, 393);
-        draw_test_text("UNPLUG", 414);
+    if (maintenance_active && maintenance_draw(phase, fill)) {
         copy_strip();
         return;
     }
@@ -361,9 +428,16 @@ int main(int argc, char **argv)
     static unsigned char fixture[1280 * 1440 * 4];
     if (argc != 6 && argc != 7) return 2;
 #ifdef BOOTSTATUS_MAINT
-    if (argc == 7) maintenance_minutes = atoi(argv[6]);
+    if (argc == 7) {
+        maintenance_active = 1;
+        maintenance_minutes = atoi(argv[6]);
+        if (maintenance_minutes < 0 || maintenance_minutes > 99) return 2;
+    }
 #endif
     int early = !s_eq(argv[5], "native");
+#ifdef BOOTSTATUS_MAINT
+    if (early) maintenance_center = EARLY_VISIBLE_COLS / 2;
+#endif
     fb = fixture;
     fb_len = early ? sizeof fixture : 804 * 486 * 4;
     fb_stride = early ? 1280 * 4 : 486 * 4;
@@ -736,6 +810,9 @@ static int fb_open(int flip)
 
     landscape = var.xres == PANEL_W;
     orientation = (landscape ? 0 : 1) + (flip ? 2 : 0);
+#ifdef BOOTSTATUS_MAINT
+    if (early) maintenance_center = EARLY_VISIBLE_COLS / 2;
+#endif
     pixel_bytes = var.bits_per_pixel / 8u;
     fb_xoff = (int)var.xoffset;
     fb_w = (int)var.xres;
@@ -795,6 +872,9 @@ static int run(const char *state_path, int flip, int maintenance)
     int last_fill = -1;
     struct progress progress = {0};
     int iter;
+#ifdef BOOTSTATUS_MAINT
+    maintenance_active = maintenance;
+#endif
 
     if (!fb_open(flip))
         return 0;

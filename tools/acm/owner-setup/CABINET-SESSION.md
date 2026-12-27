@@ -65,6 +65,8 @@ The chunked writer preserves the adapter's B/C-only device selection, block-devi
 
 These changes apply to the maintenance RAM payload. The production C and embedded URAMDISK retain the hashes below. The bootstatus read directly from that URAMDISK is the original binary with SHA-256 `bb897ed25e6c1a07b5a179b3e01b32ce5a0d491c8f97f76ef6b171de92f94c00`.
 
+The maintenance screen uses 28 px Inter foreground and shadow masks. In the unscaled early 1280×720 framebuffer, the quarter-turn maps source rows 0–719 to logical horizontal columns 0–719. The maintenance lines and bar center on that visible window at x=360. The approved R1b backdrop placement at x=80–719 is an artwork choice inside the same window. Native geometry still uses x=400. Measured locally from the owner kit, the #31 green mark has an ink bounding-box midpoint near x=416.5, about 57 px right of the early window center. The renderer leaves that kernel artwork untouched.
+
 ## Held offline candidate
 
 - NAND B SHA-256: b5700e2924a09cf59dc1d46055523807b8aeefacc39df6ee205a9f7d9c08a6bf
