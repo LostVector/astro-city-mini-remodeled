@@ -34,7 +34,7 @@ adapter_init || exit 10
 for part in $parts; do adapter_check "$(adapter_path "$part")" || exit 10; done
 plain "$maint/job" || exit 10
 action=$(bb cat "$maint/job")
-case "$action" in dump|restore-C|restore-B|install-checkpoint|install-resume|owner-install|owner-restore-C|owner-restore-B) ;; *) exit 10 ;; esac
+case "$action" in dump|restore-C|restore-B|install-checkpoint|install-resume|owner-install|owner-restore|owner-restore-C|owner-restore-B) ;; *) exit 10 ;; esac
 [ ! -e "$maint/$action.log" ] || exit 11
 exec >>"$maint/$action.log" 2>&1
 trap 'rc=$?; trap - EXIT; printf "exit=%s\n" "$rc"; bb sync; exit "$rc"' EXIT
@@ -62,6 +62,7 @@ case "$action" in
     install-checkpoint) budget=$((5*total + 9*pair + 3*c)) ;;
     install-resume) budget=$((2*total + 11*pair + b)) ;;
     owner-install) budget=$((4*total + 4*pair + 5*c + 3*b)) ;;
+    owner-restore) budget=$((total + 9*pair)) ;;
 esac
 export ACM_MAINT_TOTAL=$budget
 # Until timed cabinet receipts exist, round up at 2 MiB/s. This puts the
@@ -101,7 +102,7 @@ fi
 archive_b=$r1b_b
 archive_c=$r1b_c
 case "$action" in
-    owner-restore-*)
+    owner-restore|owner-restore-*)
         backup=$install/backup
         archive_b=$factory_b
         archive_c=$factory_c
@@ -140,6 +141,58 @@ for part in $parts; do
 done
 [ "$(digest "$backup/nandb.img")" = "$archive_b" ] &&
     [ "$(digest "$backup/nandc.img")" = "$archive_c" ] || exit 14
+
+if [ "$action" = owner-restore ]; then
+    plain "$install/journal" && [ "$(bb tail -n 1 "$install/journal")" = committed ] || exit 11
+    plain "$install/target-pair" || exit 12
+    read -r installed_c installed_b <"$install/target-pair" || exit 12
+    [ "$installed_b" = "$production_b" ] &&
+        { [ "$installed_c" = "$production_c" ] || [ "$installed_c" = "$owner_c" ]; } || exit 12
+    verify "$live_b" "$installed_b" && verify "$live_c" "$installed_c" || exit 12
+    for part in nandb nandc; do
+        size=$(adapter_size "$(adapter_path "$part")") || exit 13
+        rollback=$install/target/$part.img
+        plain "$rollback" && [ "$(bb wc -c <"$rollback")" = "$size" ] &&
+            [ "$(bb wc -c <"$backup/$part.img")" = "$size" ] || exit 13
+        expected=$installed_b
+        if [ "$part" = nandc ]; then expected=$installed_c; fi
+        [ "$(digest "$rollback")" = "$expected" ] || exit 13
+    done
+    journal=$maint/owner-restore.journal
+    (set -C; : >"$journal") || exit 11
+    record_restore() { printf '%s\n' "$1" >>"$journal" && bb sync; }
+    restore_part() {
+        local name=$1 source=$2 expected=$3
+        progress_stage "maint-write-${name#nand}" &&
+            adapter_write "$name" "$source" &&
+            progress_stage "maint-verify-${name#nand}" &&
+            verify "$(adapter_path "$name")" "$expected"
+    }
+    record_restore write-intent-nandc
+    if ! restore_part nandc "$backup/nandc.img" "$factory_c"; then
+        record_restore rollback-intent-nandc
+        if restore_part nandc "$install/target/nandc.img" "$installed_c" &&
+            verify "$live_b" "$installed_b"; then record_restore rollback-verified; exit 20; fi
+        record_restore rollback-failed
+        exit 21
+    fi
+    record_restore nandc-verified
+    record_restore write-intent-nandb
+    if ! restore_part nandb "$backup/nandb.img" "$factory_b"; then
+        record_restore rollback-intent-nandb
+        if restore_part nandb "$install/target/nandb.img" "$installed_b" &&
+            restore_part nandc "$install/target/nandc.img" "$installed_c"; then
+            record_restore rollback-verified
+            exit 20
+        fi
+        record_restore rollback-failed
+        exit 21
+    fi
+    record_restore nandb-verified
+    verify "$live_c" "$factory_c" || exit 21
+    record_restore factory-restored
+    exit 0
+fi
 
 factory=$maint/factory
 rollback_source=$backup
