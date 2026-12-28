@@ -122,7 +122,6 @@ ssize_t read(int fd,void *buf,size_t bytes){
         }
         if(fd==first_evdev){
             if(poll_count<frame_capacity)polls[poll_count++]=time_ns(CLOCK_MONOTONIC);
-            if(result>0){result=-1;error=EAGAIN;}
         }
     }
     errno=error;
