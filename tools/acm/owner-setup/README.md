@@ -9,6 +9,10 @@ The new production C boots the same #31 kernel and uses the same init as the rev
 To refresh a built Setup package to the accepted USB release, run `python assemble-accepted-package.py <previous AstroCityMiniSetup folder> <new output folder>`. It assembles a standalone usb-release tree and a Setup folder with the matching USB payload. The assembler checks the complete boot and runtime file inventory against ACCEPTED-RELEASE.md. It uses the committed Daytona environment and copies the existing Setup executable and placeholder art.
 
 ## Owner steps and physical states
+Use a removable USB stick of 2 GB or more. Windows must show it as a removable USB volume with one visible partition. After confirmation, a fresh install erases the selected stick and creates one MBR FAT32 partition starting at 1 MiB, with 4 KiB clusters. Setup uses at most 8 GiB and leaves the rest unallocated. Updates and reinstalls reuse the existing partition. The Mini's maintenance init mounts the first partition as vfat at /dev/sda1.
+
+Put the ROM ZIPs beside Setup. The supported MAME parent sets are Virtua Fighter 2 Version 2.1 (vf2), including Model 2 CPU and Model 2A video board ROMs, and Daytona USA Revision A (daytona), including the CPU board ROMs and epr-14869c.25 I/O firmware. Setup accepts non-merged, split, and merged ZIP layouts when the combined files match rom-manifest.json. It verifies ROM contents and writes canonical archives for the two releases. Set identity follows the pinned release loader's romset.cpp and the MAME Model 2 definitions. The required I/O ROM comes from the release loader manifest because the cabinet build uses it explicitly.
+
 
 The Mini switch stays ON. Its single cable provides power and connects to the PC for Setup. Unplugging the cable turns the Mini off. The stick is either at the PC or in the Mini’s 2P port.
 

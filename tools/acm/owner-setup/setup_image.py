@@ -61,31 +61,70 @@ def persistent_kernel(folder):
     return kernel
 
 
-def normalize_roms(inputs, records, output):
+def normalize_roms(inputs, records, output, *, parent=None, requirement=None):
     required = {(int(row["crc32"], 16), row["size"]): row for row in records}
+    names = {row["name"].casefold(): row["name"] for row in records}
     verified = {}
+    damaged = set()
+    wrong = set()
+    sources = set()
     for path in inputs:
-        if path.stat().st_size > 256 * 1024**2:
-            raise ValueError(f"archive too large: {path}")
-        with zipfile.ZipFile(path) as archive:
-            for member in archive.infolist():
-                row = required.get((member.CRC, member.file_size))
-                if not row:
-                    continue
-                if member.flag_bits & 1 or member.compress_type not in (0, 8):
-                    raise ValueError(f"unsupported ROM member {member.filename}")
-                with archive.open(member) as stream:
-                    data = stream.read(row["size"] + 1)
-                if (len(data) != row["size"] or zlib.crc32(data) != member.CRC
-                        or hashlib.sha256(data).hexdigest() != row["sha256"]):
-                    raise ValueError(f"ROM checksum mismatch for {row['name']}")
-                verified[row["name"]] = data
+        try:
+            if path.stat().st_size > 256 * 1024**2:
+                continue
+            with zipfile.ZipFile(path) as archive:
+                for member in archive.infolist():
+                    name = names.get(member.filename.replace("\\", "/").rsplit("/", 1)[-1].casefold())
+                    row = required.get((member.CRC, member.file_size))
+                    if not row:
+                        if name:
+                            wrong.add(name)
+                        continue
+                    name = row["name"]
+                    if name in verified:
+                        continue
+                    if member.flag_bits & 1 or member.compress_type not in (0, 8):
+                        damaged.add(name)
+                        continue
+                    try:
+                        with archive.open(member) as stream:
+                            data = stream.read(row["size"] + 1)
+                    except (OSError, RuntimeError, ValueError, EOFError, zlib.error, zipfile.BadZipFile):
+                        damaged.add(name)
+                        continue
+                    if (len(data) != row["size"] or zlib.crc32(data) != member.CRC
+                            or hashlib.sha256(data).hexdigest() != row["sha256"]):
+                        damaged.add(name)
+                        continue
+                    verified[name] = data
+                    sources.add(path)
+        except (OSError, ValueError, zipfile.BadZipFile):
+            # A broken unrelated ZIP must not hide a complete set elsewhere.
+            continue
     missing = [row["name"] for row in records if row["name"] not in verified]
     if missing:
-        raise ValueError("missing required ROMs: " + ", ".join(missing))
+        requirement = requirement or {}
+        if damaged.intersection(missing):
+            name = next(name for name in missing if name in damaged)
+            raise ValueError(f"Damaged or unreadable file: {name}. Replace it with a verified copy.")
+        io = requirement.get("io")
+        if io in missing and io not in wrong and len(missing) == 1:
+            raise ValueError(f"Missing I/O board ROM {io}. Add a verified copy beside the {parent} set in a ZIP.")
+        program = set(requirement.get("program", ()))
+        if len(verified) >= len(records) // 2 and program and program.issubset(missing) and (wrong or len(missing) <= len(program) + 2):
+            raise ValueError(f"This looks like another revision ({len(verified)} of {len(records)} files match). Add the required {parent} parent set.")
+        if wrong.intersection(missing):
+            name = next(name for name in missing if name in wrong)
+            raise ValueError(f"Checksum mismatch: {name}. {len(verified)} of {len(records)} files match.")
+        if parent and not verified:
+            raise ValueError(f"No matching files found. Put the required {parent} set ZIPs beside Setup.")
+        examples = ", ".join(([io] if io in missing else []) + [name for name in missing if name != io][:2])
+        suffix = f" Add the complete {parent}.zip parent, including any missing board ROMs." if parent else ""
+        raise ValueError(f"Missing {len(missing)} of {len(records)} files: {examples}.{suffix}")
     with zipfile.ZipFile(output, "x", zipfile.ZIP_DEFLATED) as archive:
         for row in records:
             archive.writestr(row["name"], verified[row["name"]])
+    return len(sources)
 
 
 def mtools(name, image, *args):

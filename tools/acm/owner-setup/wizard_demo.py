@@ -157,4 +157,16 @@ def run(setup, backend, manifest, output, create_window):
     demo.done("Move the stick from this PC to the Mini’s 2P port to use the new release.",
               title="Stick updated")
     shot("21-stick-updated")
+    diagnostics = {
+        "ACM-CFW kit": (True, "Owner kit ZIP"),
+        "Virtua Fighter 2 (vf2, Version 2.1)": (False, "This looks like another revision (32 of 36 files match). Add the required vf2 parent set."),
+        "Daytona USA (daytona, Revision A)": (False, "Missing I/O board ROM epr-14869c.25. Add a verified copy beside the daytona set in a ZIP."),
+    }
+    demo.preflight_result((diagnostics, None))
+    shot("22-missing-io-and-wrong-revision")
+    diagnostics["Daytona USA (daytona, Revision A)"] = (
+        False, "Damaged or unreadable file: epr-14869c.25. Replace it with a verified copy."
+    )
+    demo.preflight_result((diagnostics, None))
+    shot("23-damaged-rom")
     root.destroy()

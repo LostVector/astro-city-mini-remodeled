@@ -1,5 +1,24 @@
 {
   "loader": "bf25123:src/host/romset.cpp",
+  "requirements": {
+    "vf2": {
+      "label": "Virtua Fighter 2 (vf2, Version 2.1)",
+      "program": [
+        "epr-18385.12",
+        "epr-18386.13",
+        "epr-18387.14",
+        "epr-18388.15"
+      ]
+    },
+    "daytona": {
+      "label": "Daytona USA (daytona, Revision A)",
+      "program": [
+        "epr-16722a.12",
+        "epr-16723a.13"
+      ],
+      "io": "epr-14869c.25"
+    }
+  },
   "sets": {
     "vf2": [
       {

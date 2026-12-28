@@ -78,19 +78,19 @@ def scan(folder, scratch):
     if kit is None:
         rows["ACM-CFW kit"] = (False, "Put the intact ACM-CFW 20221203 ZIP or extracted kit here.")
 
-    sets = json.loads((ROOT / "rom-manifest.json").read_text(encoding="utf-8"))["sets"]
+    manifest = json.loads((ROOT / "rom-manifest.json").read_text(encoding="utf-8"))
     roms = {}
-    for key, title in (("vf2", "VF2"), ("daytona", "Daytona")):
-        label = title + " ROM ZIP"
-        rows[label] = (False, f"Put a complete supported {title} ROM ZIP here.")
-        for index, path in enumerate(archives):
-            try:
-                normalize_roms([path], sets[key], scratch / f"{key}-{index}.zip")
-            except VALIDATION_ERRORS:
-                continue
-            roms[key] = path
-            rows[label] = (True, path.name)
-            break
+    for key, requirement in manifest["requirements"].items():
+        label = requirement["label"]
+        output = scratch / f"{key}.zip"
+        try:
+            source_count = normalize_roms(archives, manifest["sets"][key], output,
+                                          parent=key, requirement=requirement)
+        except VALIDATION_ERRORS as error:
+            rows[label] = (False, str(error))
+        else:
+            roms[key] = output
+            rows[label] = (True, f"Verified all {len(manifest['sets'][key])} files across {source_count} ZIP(s).")
 
     release = folder / "usb-release"
     release_ok = all((release / name).is_file() for name in (

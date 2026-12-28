@@ -55,10 +55,13 @@ def format_stick(selected):
     )
     if subprocess.run(POWERSHELL + ["-Command", elevated]).returncode:
         raise ValueError("Windows did not format the stick. Check the stick and the administrator prompt.")
-    formatted = find_stick(stick["Identity"])
+    matches = [item for item in eligible_sticks() if item["DiskIdentity"] == stick["DiskIdentity"]]
+    if len(matches) != 1:
+        raise ValueError("The formatted stick could not be identified.")
+    formatted, = matches
     if formatted["FileSystem"] != "FAT32":
         raise ValueError("Windows did not report a verified FAT32 volume.")
-    return Path(f"{formatted['Letter']}:/")
+    return formatted
 
 
 def check_inputs(kit, vf2, daytona, release, target, stage):

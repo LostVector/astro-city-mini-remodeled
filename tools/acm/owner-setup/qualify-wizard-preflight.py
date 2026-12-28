@@ -39,7 +39,7 @@ def main():
             shutil.copyfile(args.kit / "data" / name, buried / "data" / name)
         shutil.copyfile(args.vf2, buried / "ignored.zip")
         rows, _ = preflight()
-        assert all(not rows[label][0] for label in ("ACM-CFW kit", "VF2 ROM ZIP", "Daytona ROM ZIP"))
+        assert all(not rows[label][0] for label in ("ACM-CFW kit", "Virtua Fighter 2 (vf2, Version 2.1)", "Daytona USA (daytona, Revision A)"))
         print("PASS missing kit, wrong ROM, unrelated ZIP, ignored backup directory")
 
         shutil.copyfile(args.vf2, folder / "arbitrary-one.zip")
@@ -47,7 +47,7 @@ def main():
         buried.rename(folder / "different-extracted-name")
         rows, found = preflight()
         assert all(ok for ok, _ in rows.values()) and found[0] == folder / "different-extracted-name"
-        assert found[1].name == "arbitrary-one.zip" and found[2].name == "arbitrary-two.zip"
+        assert found[1].name == "vf2.zip" and found[2].name == "daytona.zip"
         print("PASS extracted kit and content-based ROM discovery with arbitrary names")
 
         local_kit = folder / "different-extracted-name"

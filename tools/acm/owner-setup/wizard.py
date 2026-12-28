@@ -237,7 +237,7 @@ class Setup:
     def welcome(self):
         if not self.busy:
             self.show(0, "Set up your Astro City Mini",
-                      "Allow about 10 minutes. Have a removable USB stick of at least 2 GB and the Mini's USB data cable ready.")
+                      "Allow about 10 minutes. Have a removable USB stick of 2 GB or more and the Mini's USB data cable ready.")
             self.label(f"Checking {self.directory}")
             self.progress()
             def check(_):
@@ -249,7 +249,9 @@ class Setup:
         self.rows, self.inputs = result
         ready = all(ok for ok, _ in self.rows.values())
         self.show(0, "Set up your Astro City Mini",
-                  "Allow about 10 minutes. You need a removable USB stick of at least 2 GB and the Mini's USB data cable.",
+                  "You need a removable USB stick of 2 GB or more and the Mini's USB data cable. "
+                  "Put the ROM ZIPs for the sets below beside Setup. Non-merged, split, and merged sets work "
+                  "when all required files match. Daytona also needs epr-14869c.25.",
                   self.usb if ready else None)
         if not ready:
             self.label(f"Put the missing items here: {self.directory}", style="Bad.TLabel")
@@ -266,7 +268,7 @@ class Setup:
         self.action = "owner-install"
         self.selected.set("")
         self.show(1, "Choose your USB stick",
-                  "Everything on the selected stick will be erased.",
+                  "Use a removable USB stick of 2 GB or more. A fresh install erases the stick and uses up to 8 GiB.",
                   back=self.welcome)
         self.stick_list = ttk.Frame(self.body)
         self.stick_list.pack(fill="x")
@@ -303,7 +305,7 @@ class Setup:
         if self.selected.get() not in identities:
             self.selected.set(identities[0] if len(identities) == 1 else "")
         if not sticks:
-            ttk.Label(self.stick_list, text="Plug in a removable USB stick with one 2–32 GB partition.").pack(anchor="w")
+            ttk.Label(self.stick_list, text="Plug in a removable USB stick of 2 GB or more.").pack(anchor="w")
         for stick in sticks:
             description = f"{stick['Letter']}:   {stick['Model']}   {stick['Size']/1024**3:.1f} GB"
             ttk.Radiobutton(self.stick_list, text=description, value=stick["Identity"], variable=self.selected,
@@ -365,7 +367,9 @@ class Setup:
             elif not update:
                 if restored_receipt(destination) or installed_receipt(destination):
                     raise ValueError("The stick’s install status changed. Select it again before continuing.")
-                destination = format_stick(current)
+                current = format_stick(current)
+                self.chosen = current["Identity"]
+                destination = stick_root(current)
             copy_stage(stage, destination, update, reinstall=reinstall)
             if update:
                 clear_completed_reinstall(destination)
