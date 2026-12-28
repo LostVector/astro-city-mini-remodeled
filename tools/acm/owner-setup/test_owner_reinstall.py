@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from owner_workflow import (
-    INSTALL, JOB, copy_stage, installed_receipt, mark_factory_restored,
+    INSTALL, JOB, clear_completed_reinstall, copy_stage, installed_receipt, mark_factory_restored,
     prepare_reinstall, restored_receipt,
 )
 
@@ -42,10 +42,13 @@ class ReinstallTest(unittest.TestCase):
 
                 mark_factory_restored(stick)
                 prepare_reinstall(stick)
-                copy_stage(stage, stick)
+                copy_stage(stage, stick, reinstall=True)
                 self.assertEqual((stick / JOB).read_text(), "owner-install")
                 self.assertFalse((installed / "journal").exists())
                 self.assertFalse(install_log.exists())
+                pending = maint / "reinstall-pending"
+                clear_completed_reinstall(stick)
+                self.assertTrue(pending.is_file())
                 self.assertEqual(save.read_text(), "owner save")
                 prior, = installed.parent.glob("before-reinstall-*/kit-production/backup/nandc.img")
                 self.assertEqual(prior.read_text(), "old backup")
@@ -56,6 +59,23 @@ class ReinstallTest(unittest.TestCase):
                 self.write_at(install_log, "exit=0\n", stamp)
                 self.assertTrue(installed_receipt(stick))
                 self.assertFalse(restored_receipt(stick))
+                clear_completed_reinstall(stick)
+                self.assertFalse(pending.exists())
+
+    def test_update_and_reinstall_preserve_existing_art_but_add_missing_files(self):
+        for mode in ("update", "reinstall", "fresh"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as work:
+                root = Path(work)
+                stage, stick = root / "stage", root / "stick"
+                image_dir = Path("vf2/stock/images/lang/3")
+                art = image_dir / "custom.png"
+                missing = image_dir / "missing.png"
+                self.write_at(stage / art, "placeholder", 1_700_000_000)
+                self.write_at(stage / missing, "new art", 1_700_000_000)
+                self.write_at(stick / art, "owner art", 1_700_000_000)
+                copy_stage(stage, stick, update=mode == "update", reinstall=mode == "reinstall")
+                self.assertEqual((stick / art).read_text(), "placeholder" if mode == "fresh" else "owner art")
+                self.assertEqual((stick / missing).read_text(), "new art")
 
     def test_one_phase_of_legacy_restore_does_not_mark_factory_restored(self):
         with tempfile.TemporaryDirectory() as work:

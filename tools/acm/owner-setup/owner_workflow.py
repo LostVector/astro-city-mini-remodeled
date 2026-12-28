@@ -166,7 +166,13 @@ def prepare_reinstall(volume):
     (maint / "factory-restored").unlink(missing_ok=True)
 
 
-def copy_stage(stage, volume, update=False):
+def clear_completed_reinstall(volume):
+    pending = volume / JOB.parent / "reinstall-pending"
+    if pending.is_file() and installed_receipt(volume):
+        pending.unlink(missing_ok=True)
+
+
+def copy_stage(stage, volume, update=False, *, reinstall=False):
     for source in sorted(stage.rglob("*")):
         if not source.is_file():
             continue
@@ -174,13 +180,24 @@ def copy_stage(stage, volume, update=False):
         if update and relative.parts[0] == "owner-setup":
             continue
         target = volume / relative
+        preserve_art = (update or reinstall) and relative.parts[:3] == ("vf2", "stock", "images")
+        if preserve_art and target.exists():
+            continue
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = target.with_name(target.name + ".setup-new")
         with temporary.open("xb") as output, source.open("rb") as stream:
             shutil.copyfileobj(stream, output)
         if digest(temporary) != digest(source):
             raise ValueError(f"USB readback failed for {relative}.")
-        temporary.replace(target)
+        if preserve_art:
+            # On Windows rename fails if a file appeared after the existence check.
+            try:
+                temporary.rename(target)
+            except FileExistsError:
+                temporary.unlink()
+                continue
+        else:
+            temporary.replace(target)
         if digest(target) != digest(source):
             raise ValueError(f"USB verification failed for {relative}.")
     for game in ("VF2", "DAYTONA"):

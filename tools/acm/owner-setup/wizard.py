@@ -15,7 +15,7 @@ import ctypes
 
 from owner_payload import materialize
 from owner_workflow import (
-    INSTALL, check_inputs, copy_stage, eligible_sticks, find_stick,
+    INSTALL, check_inputs, clear_completed_reinstall, copy_stage, eligible_sticks, find_stick,
     format_stick, installed_receipt, mark_factory_restored, prepare_reinstall, restored_receipt, set_job,
 )
 from setup_image import ROOT
@@ -366,7 +366,9 @@ class Setup:
                 if restored_receipt(destination) or installed_receipt(destination):
                     raise ValueError("The stick’s install status changed. Select it again before continuing.")
                 destination = format_stick(current)
-            copy_stage(stage, destination, update)
+            copy_stage(stage, destination, update, reinstall=reinstall)
+            if update:
+                clear_completed_reinstall(destination)
             return manifest
 
         def ready(manifest):
@@ -490,7 +492,14 @@ class Setup:
         if not installed_receipt(volume):
             self.error("The install receipt is incomplete", "Open the stick’s receipt folder and check its journal.",
                        lambda: self.open_folder(volume / "vf2/maint"), "Open receipts")
-        elif (volume / INSTALL / "journal").read_text().splitlines()[-1] == "already-installed":
+            return
+        try:
+            clear_completed_reinstall(volume)
+        except OSError as error:
+            self.error("Setup could not finish the install receipt", str(error),
+                       lambda: self.receipt(volume, outcome), "Retry")
+            return
+        if (volume / INSTALL / "journal").read_text().splitlines()[-1] == "already-installed":
             self.done("The Mini is already set up. Keep your original factory backup. " + PLAY_INSTRUCTIONS)
         else:
             self.save_backup(volume)
