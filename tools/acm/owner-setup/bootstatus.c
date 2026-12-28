@@ -153,7 +153,12 @@ static void draw_mask(const struct mask *mask, u32 fg)
     }
 }
 
-enum { BAR_WIDTH = 120, BAR_LEFT = (PANEL_W - BAR_WIDTH) / 2, WAIT_GOAL = 60, DISK_GOAL = 114 };
+#ifdef BOOTSTATUS_OWNER
+enum { BAR_WIDTH = 88, WAIT_GOAL = 44, DISK_GOAL = 84 };
+#else
+enum { BAR_WIDTH = 120, WAIT_GOAL = 60, DISK_GOAL = 114 };
+#endif
+enum { BAR_LEFT = (PANEL_W - BAR_WIDTH) / 2 };
 
 struct progress {
     int fill, anchor_fill, start, deadline, goal;
@@ -190,11 +195,18 @@ static int advance_progress(struct progress *p, const char *phase,
 
 static void bar(int end, unsigned alpha)
 {
+#ifdef BOOTSTATUS_OWNER
+    u32 color = alpha == 255 ? 0xd8dde3 : 0x545a63;
+    for (int y = 429; y <= 430; ++y)
+        for (int x = BAR_LEFT; x < end; ++x)
+            blend_pixel(x, y, color, 255);
+#else
     for (int y = 436; y <= 439; ++y) {
         int inset = y == 436 || y == 439;
         for (int x = BAR_LEFT + inset; x <= end - inset; ++x)
             blend_pixel(x, y, 0xffffff, alpha);
     }
+#endif
 }
 
 static void draw_test_halt(void)
@@ -414,7 +426,9 @@ static void draw(const char *phase, int fill)
     draw_mask(shadow, 0x131124);
     draw_mask(fg, 0xffffff);
     if (fill >= 0) {
+#ifndef BOOTSTATUS_OWNER
         draw_mask(&bar_shadow, 0x131124);
+#endif
         bar(BAR_LEFT + BAR_WIDTH, 66);
         if (fill > 0) bar(BAR_LEFT + fill, 255);
     }

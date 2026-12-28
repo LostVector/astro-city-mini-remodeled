@@ -89,6 +89,8 @@ These are measured from the stick, launched from the stock menu with the shipped
 8. **Clean stick:** no trial, bench or capture files are left behind after the change.
 9. **Update this file** when the user accepts the result.
 
+[Owner-local splash C offline checklist](OWNER-SPLASH-C-CHECKLIST.md)
+
 ## Changelog
 
 - 2026-12-28: file created from the user's stick after the Daytona 57.52 Hz pacing + initials install (daytona-acm `78e28733`, run-overlay-game `00248e38`, daytona-lcd-pace.so `4efc5f0d`).

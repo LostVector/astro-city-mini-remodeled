@@ -1,0 +1,13 @@
+﻿# Owner stock splash C preview checklist
+
+The current installed C remains the accepted `6884253b` image. This checklist records the offline candidate the owner selected on 2026-12-28. The unit-specific C digest is `6761c8774c026ee3edf0b1fb120dae0db8303d12bbe4ebe4056db3bb5049e368`. The recipe identifier is `owner-stock-splash-v1`. The owner image and extracted pixels stay on the PC.
+
+1. **Manifest diff.** C's UIMAGE is `c0576c229543c96432e219d34baa6c6b84c9fb628a0e1e7934fdf6031eaccdf8` and replaces the green painter with the owner’s factory raster. C's URAMDISK is `21b2c4ff50d87589eabd9d709b017e690fc915ab8404797f1053b67ffab80503` and changes the bootstatus text and progress track. The approved stick squashfs pin is a separate change. A, B and D–G are outside this C update.
+2. **Flag diff.** Existing game flags and launchers matched their pinned digests in the staged package. The new compile-time flag selects the standalone bootstatus presentation.
+3. **Reproduction.** The [PC recipe](owner-setup/owner_splash.py) and frozen Setup worker independently reproduced the candidate. The PC verifies the digest manifest for all seven backup partitions before reading the factory UIMAGE.
+4. **Test configuration.** ARM QEMU rendered the physical 720×480 window with the exact production text masks. System QEMU on Orange Pi PC reproduced the owner painter in decompressed guest memory after a test-only UART shim. It did not reach an Astro City Mini menu. ARM userspace replay of the exact init passed stock, USB, USB kmsg fallback, slow USB and external non-storage routes. None of these receipts is a cabinet boot.
+5. **Controls.** The owner splash operates before the game binaries or input mappings. A live control check was outside the offline test.
+6. **Results.** Game rates, audio, controls, temperature and live boot timing are unmeasured for this image. Boot presentation is the change. The ARM rendered status uses the visible-panel center and leaves the clipped portrait rows outside the draw region.
+7. **Rollback.** The PC retains the prior owner C and verified seven-partition factory backup. The fixture update and rollback touched only C, with two C readbacks and B verified before and after. The existing factory restore route remains available for the existing accepted pair. Cabinet execution of the new owner-C actions stays gated pending qualification.
+8. **Clean stick.** No physical stick or NAND changes were made during qualification.
+9. **Acceptance.** The owner chose the visual option. The production C pin remains at the existing image until a separately approved cabinet result.

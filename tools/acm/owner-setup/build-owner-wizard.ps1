@@ -21,6 +21,9 @@ foreach ($name in @('busybox', 'bootstatus-production', 'bootstatus-maintenance'
     $data += @('--add-data', "$assets/$name;owner-assets")
 }
 $data += @('--add-data', "$root/../release/r1b/init-release;owner-assets")
+if (Test-Path -LiteralPath "$assets/bootstatus-owner") {
+    $data += @('--add-data', "$assets/bootstatus-owner;owner-assets")
+}
 $sources = @{
     'busybox_1.35.0.orig.tar.bz2' = 'faeeb244c35a348a334f4a59e44626ee870fb07b6884d68c10ae8bc19f83a694'
     'busybox_1.35.0-4+deb12u1.debian.tar.xz' = '1cacbe095ef4880ea7879933c8e3c5075d1527cd6fbcb626a9b41e5daefd1a46'

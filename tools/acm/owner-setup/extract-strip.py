@@ -22,13 +22,14 @@ def main():
     parser.add_argument("font", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--maintenance", type=Path)
+    parser.add_argument("--owner", action="store_true")
     args = parser.parse_args()
 
     font_data = checked_bytes(args.font, "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031")
-    font = ImageFont.truetype(BytesIO(font_data), 28, layout_engine=ImageFont.Layout.BASIC)
+    font = ImageFont.truetype(BytesIO(font_data), 19 if args.owner else 28, layout_engine=ImageFont.Layout.BASIC)
 
     labels = [
-        ('startup','Loading\u2026'), ('wait','Checking for USB\u2026'),
+        ('startup','Starting up\u2026' if args.owner else 'Loading\u2026'), ('wait','Checking for USB\u2026'),
         ('disk','Waiting for USB drive\u2026'), ('usb','Starting from USB\u2026'),
         ('stock','Starting stock system\u2026'),
         ('stock_disk','USB not ready. Starting stock system\u2026'),
@@ -56,8 +57,8 @@ def main():
     for name, label in labels:
         fg = Image.new('L', (800, 480))
         shadow = Image.new('L', (800, 480))
-        ImageDraw.Draw(fg).text((400,404),label,font=font,anchor='mm',fill=255)
-        ImageDraw.Draw(shadow).text((400,406),label,font=font,anchor='mm',fill=225,stroke_width=1)
+        ImageDraw.Draw(fg).text((400,409 if args.owner else 404),label,font=font,anchor='mm',fill=255)
+        ImageDraw.Draw(shadow).text((400,411 if args.owner else 406),label,font=font,anchor='mm',fill=225,stroke_width=1)
         mask(name+'_fg', fg)
         mask(name+'_shadow', shadow.filter(ImageFilter.GaussianBlur(3)))
 
@@ -67,6 +68,8 @@ def main():
     data = ("\n".join(lines) + "\n").encode("ascii")
     expected = "b75a9c4d917faeb9bb80e9cfc710ef45d32f51c4bf560e4b0eb87823cac6f80d"
     actual = hashlib.sha256(data).hexdigest()
+    if args.owner:
+        expected = "8a949790d5815cfe919ab0d6ba6a06b7bb4c25814eb3206d68014b531e4fb8ad"
     if actual != expected:
         raise SystemExit(f"Generated header: expected SHA-256 {expected}, got {actual}")
     args.output.write_bytes(data)

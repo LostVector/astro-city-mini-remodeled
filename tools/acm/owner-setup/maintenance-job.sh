@@ -34,7 +34,7 @@ adapter_init || exit 10
 for part in $parts; do adapter_check "$(adapter_path "$part")" || exit 10; done
 plain "$maint/job" || exit 10
 action=$(bb cat "$maint/job")
-case "$action" in dump|restore-C|restore-B|install-checkpoint|install-resume|owner-install|owner-restore|owner-restore-C|owner-restore-B) ;; *) exit 10 ;; esac
+case "$action" in dump|restore-C|restore-B|install-checkpoint|install-resume|owner-install|owner-restore|owner-restore-C|owner-restore-B|owner-update-C|owner-rollback-C) ;; *) exit 10 ;; esac
 [ ! -e "$maint/$action.log" ] || exit 11
 exec >>"$maint/$action.log" 2>&1
 trap 'rc=$?; trap - EXIT; printf "exit=%s\n" "$rc"; bb sync; exit "$rc"' EXIT
@@ -63,6 +63,7 @@ case "$action" in
     install-resume) budget=$((2*total + 11*pair + b)) ;;
     owner-install) budget=$((4*total + 4*pair + 5*c + 3*b)) ;;
     owner-restore) budget=$((total + 9*pair)) ;;
+    owner-update-C|owner-rollback-C) budget=$((5*pair + 5*c)) ;;
 esac
 export ACM_MAINT_TOTAL=$budget
 # Cabinet owner restore receipt: 554,958,848 counted bytes in about 62 s.
@@ -73,6 +74,49 @@ if [ "$action" = owner-install ]; then
     ACM_MAINT_MINUTES=$((ACM_MAINT_MINUTES + 1))
 fi
 printf 'estimated_minutes=%s bytes=%s assumed_bytes_per_second=%s\n' "$ACM_MAINT_MINUTES" "$budget" "$rate"
+
+if [ "$action" = owner-update-C ] || [ "$action" = owner-rollback-C ]; then
+    # The new owner C recipe is enabled for file-backed qualification only.
+    [ "$adapter_mode" = fixture ] || exit 12
+    progress_stage maint-verify
+    proposal=$maint/owner-splash
+    plain "$proposal/owner-c-transition" || exit 13
+    read -r expected_b before_c after_c extra <"$proposal/owner-c-transition" || exit 13
+    [ "$expected_b" = "$production_b" ] && [ "$before_c" = "$owner_c" ] &&
+        [ -z "$extra" ] && [ "$before_c" != "$after_c" ] || exit 13
+    before="$proposal/before-nandc.img"
+    after="$proposal/nandc.img"
+    plain "$before" && plain "$after" &&
+        [ "$(digest "$before")" = "$before_c" ] &&
+        [ "$(digest "$after")" = "$after_c" ] ||
+        exit 13
+    if [ "$action" = owner-rollback-C ]; then
+        source=$before; previous=$after; next=$before_c; current=$after_c
+    else
+        source=$after; previous=$before; next=$after_c; current=$before_c
+    fi
+    progress_stage maint-verify && verify "$live_b" "$expected_b" || exit 12
+    if [ "$(digest "$live_c")" = "$next" ]; then
+        verify "$live_c" "$next" || exit 21
+        printf 'already-verified nandc %s\n' "$next"
+        exit 0
+    fi
+    verify "$live_c" "$current" || exit 12
+    progress_stage maint-write-c
+    printf 'write-intent nandc %s\n' "$next"
+    bb sync
+    if ! adapter_write nandc "$source" || ! progress_stage maint-verify-c ||
+       ! verify "$live_c" "$next"; then
+        printf 'rollback-intent nandc %s\n' "$current"
+        bb sync
+        if adapter_write nandc "$previous" && verify "$live_c" "$current" &&
+            verify "$live_b" "$expected_b"; then exit 20; fi
+        exit 21
+    fi
+    verify "$live_b" "$expected_b" || exit 21
+    printf 'verified nandc %s\n' "$next"
+    exit 0
+fi
 
 if [ "$action" = owner-install ]; then
     progress_stage maint-verify

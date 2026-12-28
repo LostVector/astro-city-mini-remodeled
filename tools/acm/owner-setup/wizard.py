@@ -15,6 +15,7 @@ import ctypes
 
 from owner_games import prepare_games, stage_games
 from owner_payload import materialize
+from owner_splash import build as build_owner_splash
 from owner_workflow import (
     INSTALL, check_inputs, clear_completed_reinstall, copy_stage, eligible_sticks, find_stick,
     format_stick, installed_receipt, mark_factory_restored, prepare_reinstall, restored_receipt, set_job,
@@ -556,7 +557,20 @@ class Setup:
         def saved(_):
             progress.set(100)
             self.archive = path
-            self.done()
+            assets = ROOT / "owner-assets"
+            if not (assets / "bootstatus-owner").is_file():
+                self.done()
+                return
+            self.show(4, "Preparing the owner boot screen",
+                      "Setup is building the boot image from your verified backup.", locked=True)
+            self.progress()
+
+            def build(_):
+                return build_owner_splash(path, self.inputs[0], assets,
+                                          volume / INSTALL / "target/nandc.img", path / "owner-splash")
+
+            self.work(build, lambda _: self.done(), lambda error: self.error(
+                "The owner boot image could not be prepared", error, self.done, "Finish"))
         self.work(copy, saved, lambda error: self.error("Backup could not be verified",
                   error + "\nFree space in Setup’s folder or reconnect the stick, then retry.",
                   lambda: self.save_backup(volume), "Retry backup"))
@@ -691,6 +705,9 @@ if __name__ == "__main__":
         worker_entry()
     elif sys.argv[1:2] == ["--derive-inputs"] and len(sys.argv) == 4:
         materialize(Path(sys.argv[2]), ROOT / "owner-assets", Path(sys.argv[3]))
+    elif sys.argv[1:2] == ["--derive-owner-splash"] and len(sys.argv) == 6:
+        build_owner_splash(Path(sys.argv[2]), Path(sys.argv[3]), ROOT / "owner-assets",
+                           Path(sys.argv[4]), Path(sys.argv[5]))
     elif sys.argv[1:2] == ["--offline-demo"] and len(sys.argv) == 4:
         from wizard_demo import run
         run(Setup, backend, Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve(), aware_window)
