@@ -13,6 +13,7 @@ from tkinter import messagebox, ttk
 from datetime import date
 import ctypes
 
+from owner_games import prepare_games, stage_games
 from owner_payload import materialize
 from owner_workflow import (
     INSTALL, check_inputs, clear_completed_reinstall, copy_stage, eligible_sticks, find_stick,
@@ -29,12 +30,13 @@ SETUP = Path(sys.executable if getattr(sys, "frozen", False) else __file__).reso
 def backend(argv):
     if getattr(sys, "frozen", False):
         return [sys.executable, "--worker", *map(str, argv)]
-    return [sys.executable, "-u", str(ROOT / argv[0]), *map(str, argv[1:])]
+    script_root = ROOT.parent if argv[0] == "generate-tgp.py" else ROOT
+    return [sys.executable, "-u", str(script_root / argv[0]), *map(str, argv[1:])]
 
 
 def worker_entry():
     script = sys.argv[2]
-    if script not in ("prepare-kit-ram-test.py", "run-kit-arm.py", "archive-maintenance-dump.py"):
+    if script not in ("prepare-kit-ram-test.py", "run-kit-arm.py", "archive-maintenance-dump.py", "generate-tgp.py"):
         raise SystemExit("Unknown setup worker.")
     sys.argv = [script, *sys.argv[3:]]
     runpy.run_path(str(ROOT / script), run_name="__main__")
@@ -99,6 +101,7 @@ class Setup:
         self.archive = None
         self.action = "owner-install"
         self.process = None
+        self.owner_games = None
         self.transfer_started = False
         self.polling = False
         self.root.title("Astro City Mini Setup")
@@ -251,7 +254,7 @@ class Setup:
                   "You need a removable USB stick of 2 GB or more and the Mini's USB data cable. "
                   "Put the ROM ZIPs for the sets below beside Setup. Non-merged, split, and merged sets work "
                   "when all required files match. Daytona also needs epr-14869c.25.",
-                  self.usb if ready else None)
+                  self.prepare_owner_games if ready else None)
         if not ready:
             self.label(f"Put the missing items here: {self.directory}", style="Bad.TLabel")
         for name, (ok, detail) in self.rows.items():
@@ -262,6 +265,27 @@ class Setup:
         ttk.Button(actions, text="Open folder", command=lambda: self.open_folder(self.directory)).pack(side="left")
         ttk.Button(actions, text="Check again", command=self.welcome).pack(side="left", padx=8)
         ttk.Button(actions, text="Restore factory", command=self.restore).pack(side="left")
+
+    def prepare_owner_games(self):
+        self.owner_games = None
+        if not (self.directory / "owner-build").is_dir():
+            self.usb()
+            return
+        self.show(0, "Preparing VF2 and Daytona for your Mini",
+                  "This takes about a minute on most PCs.", back=self.welcome)
+        self.progress()
+
+        def build(_):
+            roms = {"vf2": self.inputs[1], "daytona": self.inputs[2]}
+            return prepare_games(self.directory, roms, self.cache / "owner-games",
+                                 lambda source, output: checked_worker(["generate-tgp.py", source, output]))
+
+        def ready(games):
+            self.owner_games = games
+            self.usb()
+
+        self.work(build, ready, lambda error: self.error(
+            "The game binaries could not be prepared", error, self.welcome, "Check again"))
 
     def usb(self):
         self.action = "owner-install"
@@ -357,6 +381,10 @@ class Setup:
             stage = folder / "stage"
             stage.mkdir()
             check_inputs(*self.inputs, inputs / INSTALL, stage)
+            if (self.directory / "owner-build").is_dir():
+                if self.owner_games is None:
+                    raise ValueError("Prepare the game binaries before writing a stick.")
+                stage_games(self.owner_games, stage / "vf2/runtime")
             current = find_stick(self.chosen)
             if update and not installed_receipt(stick_root(current)):
                 raise ValueError("The verified installation receipt is missing.")

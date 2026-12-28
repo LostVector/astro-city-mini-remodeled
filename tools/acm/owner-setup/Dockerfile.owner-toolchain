@@ -1,0 +1,9 @@
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    autoconf2.69 bison build-essential bzip2 ca-certificates dpkg-dev file flex \
+    g++-arm-linux-gnueabihf g++-mingw-w64-x86-64-posix lsb-release patchutils \
+    libgmp-dev libisl-dev libmpc-dev libmpfr-dev python3 quilt texinfo time wget xz-utils zlib1g-dev \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /recipe
+COPY build-windows-arm-toolchain.sh fetch-compiler-sources.py normalize-bfd-host-width.py ./
+RUN bash ./build-windows-arm-toolchain.sh /build

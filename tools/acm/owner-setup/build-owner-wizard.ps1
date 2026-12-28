@@ -34,7 +34,7 @@ foreach ($name in ($sources.Keys | Sort-Object)) {
     }
     $data += @('--add-data', "$file;licenses/busybox-source")
 }
-$data += @('--add-data', "$root/Inter-OFL.txt;licenses")
+$data += @('--add-data', "$root/Inter-OFL.txt;licenses", '--add-data', "$root/../generate-tgp.py;.")
 $env:PYTHONHASHSEED = '0'
 $env:SOURCE_DATE_EPOCH = '1798358400'
 $options = @('--noconfirm', '--onedir', '--name', 'AstroCityMiniSetup',

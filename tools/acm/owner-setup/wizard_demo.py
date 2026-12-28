@@ -82,6 +82,21 @@ def run(setup, backend, manifest, output, create_window):
         ("Backup space", "The backup will be saved beside Setup."),
     )}, None))
     shot("01-preflight")
+    original_directory = demo.directory
+    demo.directory = output / "mock-owner-setup"
+    (demo.directory / "owner-build").mkdir(parents=True)
+    demo.inputs = (manifest, Path("vf2.zip"), Path("daytona.zip"))
+    pending = []
+    build_result = {"vf2": Path("verified-vf2"), "daytona": Path("verified-daytona")}
+    with patch.object(demo, "work", side_effect=lambda *args: pending.append(args)):
+        demo.prepare_owner_games()
+        shot("01b-owner-build")
+    build, ready, _ = pending.pop()
+    with patch.object(wizard_module, "prepare_games", return_value=build_result) as mocked:
+        ready(build(None))
+    assert demo.owner_games == build_result
+    assert mocked.call_args.args[1] == {"vf2": Path("vf2.zip"), "daytona": Path("daytona.zip")}
+    demo.directory = original_directory
     demo.usb()
     assert demo.selected_stick() == mock_stick
     shot("02-usb-stick")

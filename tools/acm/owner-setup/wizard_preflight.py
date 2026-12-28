@@ -93,11 +93,21 @@ def scan(folder, scratch):
             rows[label] = (True, f"Verified all {len(manifest['sets'][key])} files across {source_count} ZIP(s).")
 
     release = folder / "usb-release"
-    release_ok = all((release / name).is_file() for name in (
-        "boot/batocera", "vf2/runtime/vf2-acm", "vf2/runtime/daytona-acm",
-    ))
+    build = folder / "owner-build"
+    frontends = ("vf2/runtime/vf2-acm", "vf2/runtime/daytona-acm")
+    if build.is_dir():
+        release_ok = ((release / "boot/batocera").is_file() and
+                      all(not (release / name).exists() for name in frontends) and
+                      all((build / name).is_file() for name in (
+                          "manifest.json", "vf2/owner-tgp-bootstrap.exe",
+                          "daytona/owner-tgp-bootstrap.exe",
+                          "toolchain/bin/arm-linux-gnueabihf-g++.exe",
+                          "toolchain/bin/arm-linux-gnueabihf-strip.exe",
+                      )))
+    else:
+        release_ok = all((release / name).is_file() for name in ("boot/batocera", *frontends))
     rows["Setup files"] = (release_ok, "Included" if release_ok else
-                               "Restore the bundled usb-release folder beside Setup.")
+                               "Restore the bundled Setup folders beside the executable.")
     try:
         with tempfile.NamedTemporaryFile(dir=folder):
             free = shutil.disk_usage(folder).free
