@@ -1,10 +1,12 @@
-﻿# Astro City Mini owner setup
+# Astro City Mini owner setup
 
 The Windows wizard uses Python 3.12.10 and the dependencies pinned in requirements-owner-wizard.txt. Build its open ARM components with build-owner-arm-assets.sh using the Debian armhf busybox-static package version 1:1.35.0-4+deb12u1+b1, ARM GCC and Pillow 13.0.0. Put the Debian source archives, .dsc and copyright notice in the asset directory's busybox-source folder. Run build-owner-wizard.ps1 with that asset directory and a new output folder. Open release/AstroCityMiniSetup/AstroCityMiniSetup.exe.
 
 Put the enhanced USB release tree in a usb-release folder beside Setup, or select it when prompted. The package keeps owner-kit binaries, ROMs, stock art and NAND images out of the distribution. Setup derives memboot and the RAM installer from the owner kit and packaged open ARM tools. It builds C on the PC from the kit's FAT geometry, kernel and source-built runtime. It stages only the kit's 128 KiB environment prefix for B. The Mini reads its own verified factory B tail, constructs the full B on the stick and checks the pinned hash before the first NAND write.
 
 The new production C boots the same #31 kernel and uses the same init as the reviewed cabinet build. Its source-packed ramdisk uses BusyBox extracted from the supplied kit. The six normal status phases and progress bar center on the 720 visible columns in #31 early mode. Native mode retains the existing 800-column placement. The direct FAT builder also reproduced the historical C byte for byte when given the historical ramdisk. The current computer and device fixture tests reproduce the owner memboot, B and new C hashes. The remaining release gates are live Windows formatting and driver binding, and a cabinet boot of the new production ramdisk. No prebuilt B, C or memboot is needed.
+
+To refresh a built Setup package to the accepted USB release, run `python assemble-accepted-package.py <previous AstroCityMiniSetup folder> <new output folder>`. It assembles a standalone usb-release tree and a Setup folder with the matching USB payload. The assembler checks the complete boot and runtime file inventory against ACCEPTED-RELEASE.md. It uses the committed Daytona environment and copies the existing Setup executable and placeholder art.
 
 ## Owner steps
 
