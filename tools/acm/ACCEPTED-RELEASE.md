@@ -92,3 +92,4 @@ These are measured from the stick, launched from the stock menu with the shipped
 ## Changelog
 
 - 2026-12-28: file created from the user's stick after the Daytona 57.52 Hz pacing + initials install (daytona-acm `78e28733`, run-overlay-game `00248e38`, daytona-lcd-pace.so `4efc5f0d`).
+- 2026-12-28: restored the user's 40 local menu-art PNGs (`vf2/stock/images/...`) from the PC archive `local-menu-art`. All 40 hashes were verified on the stick, and the placeholder copies were archived. Art stays local-only, so it is not in the release package or git. The runtime manifest is unchanged.
