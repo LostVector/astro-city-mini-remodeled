@@ -12,6 +12,15 @@ from prepare_kit_inputs import EXPECTED
 DEVICE = r"USB\VID_1F3A&PID_EFE8"
 
 
+def wait_for_device(present, child, launch, log):
+    while not present():
+        if child.poll() is not None:
+            child = launch()
+            log(f"LISTENING PID {child.pid}; restarted handshake helper")
+        time.sleep(0.2)
+    return child
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
@@ -69,16 +78,15 @@ def main():
                 return 0
             helper = next(path for path in paths if path.name == "sunxi-fel-handshake.exe")
             with args.receipt.with_suffix(".handshake.log").open("xb") as helper_log:
-                child = subprocess.Popen([str(helper)], cwd=helper.parent,
-                                         stdout=helper_log, stderr=subprocess.STDOUT,
-                                         creationflags=subprocess.CREATE_NO_WINDOW)
+                def launch():
+                    return subprocess.Popen([str(helper)], cwd=helper.parent,
+                                            stdout=helper_log, stderr=subprocess.STDOUT,
+                                            creationflags=subprocess.CREATE_NO_WINDOW)
+
+                child = launch()
                 log(f"LISTENING PID {child.pid}; plug in the PC end once with the Mini switch ON")
                 try:
-                    deadline = time.monotonic() + 120
-                    while not present():
-                        if time.monotonic() >= deadline:
-                            raise TimeoutError(f"FEL device did not appear (helper rc={child.poll()})")
-                        time.sleep(0.5)
+                    child = wait_for_device(present, child, launch, log)
                     log("BootROM FEL device detected")
                     try:
                         child.wait(timeout=10)

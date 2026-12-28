@@ -99,7 +99,6 @@ class Setup:
         self.archive = None
         self.action = "owner-install"
         self.process = None
-        self.helper_pid = None
         self.transfer_started = False
         self.polling = False
         self.root.title("Astro City Mini Setup")
@@ -386,7 +385,6 @@ class Setup:
 
     def arm(self):
         self.transfer_started = False
-        self.helper_pid = None
         self.show(2, "Starting the connection", "Leave the stick in its current port until Setup shows the connection steps.")
         self.progress()
 
@@ -397,14 +395,12 @@ class Setup:
                 self.process = child
                 for line in child.stdout:
                     if " LISTENING PID " in line:
-                        self.helper_pid = int(line.split(" LISTENING PID ", 1)[1].split(";")[0])
                         notify("listening")
                     if " TRANSFER START " in line:
                         self.transfer_started = True
                         notify("transfer")
                 code = child.wait()
                 self.process = None
-                self.helper_pid = None
             if code:
                 raise ValueError(f"Connection receipt: {receipt}")
         self.work(transfer, lambda _: self.installing(), self.fel_failed, self.fel_event)
@@ -646,13 +642,12 @@ class Setup:
     def cancel(self):
         if self.transfer_started or self.page in (3, 4) or (self.busy and self.page == 1):
             return
-        if self.process and self.process.poll() is None:
+        process = self.process
+        if process and process.poll() is None:
             if not messagebox.askyesno("Cancel setup?", "Stop listening for the Mini?", default="no"):
                 return
-            self.process.terminate()
-            if self.helper_pid:
-                subprocess.run(["taskkill.exe", "/PID", str(self.helper_pid)],
-                               capture_output=True)
+            subprocess.run(["taskkill.exe", "/PID", str(process.pid), "/T", "/F"],
+                           capture_output=True)
         self.root.destroy()
 
 
