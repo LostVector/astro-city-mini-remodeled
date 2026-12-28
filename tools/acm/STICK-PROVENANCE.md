@@ -6,7 +6,7 @@ Paths beginning `release/`, `usb-boot/` and `vf2-candidate/` are relative to `to
 
 | Path | SHA-256 | Source and recipe | Evidence |
 | --- | --- | --- | --- |
-| `boot/batocera` | `0fffca160f33f38b1d715c433d3d00916e589859ae25a3d786582e25288ab09c` | UNCOMMITTED exact provenance. Candidate source/input in `build-usb-boot.sh` and the archived boot bundle. | R315 inherited file. Latest installed bytes are unverified |
+| `boot/batocera` | `8376c7674da6294573d484831efbcf3837729dafee368d67c620f4a831b01e32` | Approved owner-local squashfs. The previous `61f010f0` squashfs was derived from historical R315 `0fffca16`. The 5,504,116-byte fallback ELF was replaced by an absolute symlink to the owner-built stick frontend. | Approved 2026-12-28. Owner-local Windows reconstruction matched byte for byte. Stick readback pending. |
 | `vf2/runtime/asound.conf` | `eb3d9f5643a947d48dbb118895e21ae9731cd0aed29bfa72f23f7216102279f4` | `708a644` exact `tools/acm/asound.conf` blob. | R315 inherited file. Latest installed bytes are unverified |
 | `vf2/runtime/atlas-bank.txt` | `0f313cc39f3f22d0ad8bf81079d6541d266ba1c9994c05adbe8f7c7c69c74d70` | UNCOMMITTED exact provenance. Candidate source/input in R315 stick archive. | R315 inherited file. Latest installed bytes are unverified |
 | `vf2/runtime/clock-watch` | `685f54d87cbad5ca0b7cd57c4125de641501542a6207fbf12405e69b217c7c1c` | UNCOMMITTED exact build recipe. Matching C source in `0400e46` and this branch at `vf2-candidate/clock-watch.c`. | Advisory SHA256SUMS. Linaro 4.9.4 `-std=gnu99 -Os -static -s -mthumb` produces the same size with a different build ID and a few byte differences |
@@ -57,7 +57,7 @@ The R1b build reproduces the installed NANDC payload using the verified archived
 
 ## USB squashfs payload
 
-These are the members of the archived `boot/batocera` squashfs listed above. Kit libraries in its `lib/` directory match the eight individual runtime-library hashes already listed. The `/bin/sh` entry is a symlink to BusyBox. The latest on-stick copy of this squashfs is unverified.
+These are the historical members of the archived R315 `boot/batocera` squashfs. Kit libraries in its `lib/` directory match the eight individual runtime-library hashes already listed. The `/bin/sh` entry is a symlink to BusyBox. The latest on-stick copy of this squashfs is unverified.
 
 | Member | SHA-256 | Source and recipe |
 | --- | --- | --- |
@@ -80,3 +80,5 @@ The owner update's boot/batocera is a repack of the SHA-256-pinned R315 boot/bat
 The recipe accepts the exact fork/main tools/acm/usb-boot/run-overlay-game blob at 5303b55, SHA-256 83af35227ec40d6b0a9a09a3c322e886fecb215ba28a8606163a972ea09101ca. Its launcher delta covers cap selection, frequency and cooling checks, voltage telemetry, the fallback receipt and VF2 adaptive frame skip. The generated TSV records the archived old and staged new hashes of every updated file. Compare the old squashfs hash to the physical stick before copying.
 
 The approved pacing update replaces the historical arm A env with SHA-256 f3fab7edf64777a60210825eb75f88716be1b63a891652af3b07c8a1c5561575. The VF2 release build copies its committed release/arm-a-env.sh to the output as env.sh and validates it with release/check-stick-env.sh. The check requires VF2_PRESENT_AT_TICK=1 and VF2_PACE_SPIN_US=1000. The historical hash in the inventory remains the pre-pacing reference. These settings apply to the VF2 launch path.
+
+The approved `8376c767` squashfs preserves 38 of 39 extracted entries byte for byte, including mode, owner and timestamp. The changed entry is `/opt/vf2/vf2-acm`, formerly an ELF with SHA-256 `97cdff23?`, now a symlink to `/boot/vf2/runtime/vf2-acm`. The owner backup `nandd:/bin/busybox.nosuid` matches the squashfs BusyBox. Replacing the four blanked XZ streams in the public template with the owner's local file reproduces the approved pin. The splash and its text originate in NANDC, separately from the squashfs.

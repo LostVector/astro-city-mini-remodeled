@@ -7,7 +7,7 @@ This file is the single source of truth for what the user has accepted on the st
 These are the SHA-256 hashes of every runtime and boot file on the user's stick, `vf2/runtime/` and `boot/`. Every file in a new release must either match this list or appear in the checklist's change table.
 
 ```
-61f010f0be099d4b18e3aa07d32dbe3c162b7ebc4a06b7e46247a70f786b5307  boot/batocera
+8376c7674da6294573d484831efbcf3837729dafee368d67c620f4a831b01e32  boot/batocera
 eb3d9f5643a947d48dbb118895e21ae9731cd0aed29bfa72f23f7216102279f4  vf2/runtime/asound.conf
 0f313cc39f3f22d0ad8bf81079d6541d266ba1c9994c05adbe8f7c7c69c74d70  vf2/runtime/atlas-bank.txt
 52ed4682304b4ccedbecbe2fcbe93e61691f450dc8f8dd538debdde3b481a62d  vf2/runtime/bw-watch
@@ -94,3 +94,4 @@ These are measured from the stick, launched from the stock menu with the shipped
 - 2026-12-28: file created from the user's stick after the Daytona 57.52 Hz pacing + initials install (daytona-acm `78e28733`, run-overlay-game `00248e38`, daytona-lcd-pace.so `4efc5f0d`).
 - 2026-12-28: restored the user's 40 local menu-art PNGs (`vf2/stock/images/...`) from the PC archive `local-menu-art`. All 40 hashes were verified on the stick, and the placeholder copies were archived. Art stays local-only, so it is not in the release package or git. The runtime manifest is unchanged.
 - 2026-12-28: removed `export DAYTONA_ADAPTIVE_DRAW=1` from daytona.env (`1edc8bba` → `79e2cade`), with the user's go. Checklist: only that file changed. Flag diff = that one line. Binary/launcher unchanged (`78e28733`/`00248e38`). From source (daytona-mini-trial 25ec4a7, acm_main.cpp ~2205-2222/2725), adaptive_draw only gates the predictive skip; the backlog deadline skip comes from `DAYTONA_FIXED_PACING`, and `input.poll` runs every tick, so the controls path is untouched. The launcher never sets ADAPTIVE. Presented frames and audio underruns are unmeasured live; the user accepted shipping before measuring. Rollback: the previous daytona.env is saved under `build/daytona/release-adaptive-off/before/`.
+- 2026-12-28: approved the boot squashfs pin `8376c767`. The immediate predecessor was `61f010f0`, derived from the historical R315 archive `0fffca16`. One entry changed. `/opt/vf2/vf2-acm` is a symlink to `/boot/vf2/runtime/vf2-acm`. Setup can reproduce the new squashfs using BusyBox from the owner's NANDD backup. The other 30 pins passed in the staged candidate. The stick readback and cabinet check are pending.
