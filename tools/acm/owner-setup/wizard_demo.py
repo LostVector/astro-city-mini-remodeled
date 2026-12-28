@@ -136,6 +136,7 @@ def run(setup, backend, manifest, output, create_window):
     (receipts / "owner-restore.journal").write_text("factory-restored\n")
     demo.receipt(volume, "exit=0")
     shot("16-restore-done")
+    (receipts / "factory-restored").unlink()
     (receipts / "owner-restore.journal").write_text("nandc-verified\n")
     demo.restore_archives([demo.archive])
     with patch.object(wizard_module, "stick_root", return_value=volume), patch.object(wizard_module, "installed_receipt", return_value=True), \

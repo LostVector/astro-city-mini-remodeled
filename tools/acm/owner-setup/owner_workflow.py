@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+from tempfile import mkdtemp
 import zipfile
 
 from setup_image import ROOT, normalize_roms, persistent_kernel, validate_kit
@@ -90,11 +91,79 @@ def check_inputs(kit, vf2, daytona, release, target, stage):
         shutil.copyfile(file, destination)
 
 
-def installed_receipt(volume):
+def receipt_ends(path, expected):
+    return path.is_file() and path.read_text().splitlines()[-1:] == [expected]
+
+
+def restored_receipt(volume):
+    maint = volume / JOB.parent
+    install = maint / "owner-install.log"
+    installed_at = install.stat().st_mtime_ns if receipt_ends(install, "exit=0") else -1
+    if receipt_ends(maint / "factory-restored", "factory-restored"):
+        return True
+    if (maint / "reinstall-pending").is_file() and not committed_install(volume):
+        return True
+    # The job marker also orders legacy receipts when the Mini's clock differs.
+    job = volume / JOB
+    journal = maint / "owner-restore.journal"
+    if receipt_ends(journal, "factory-restored") and (
+        receipt_ends(job, "owner-restore") or journal.stat().st_mtime_ns > installed_at
+    ):
+        return True
+    legacy = [maint / name for name in ("owner-restore-C.log", "owner-restore-B.log")]
+    return all(receipt_ends(path, "exit=0") for path in legacy) and (
+        receipt_ends(job, "owner-restore-B") or all(path.stat().st_mtime_ns > installed_at for path in legacy)
+    )
+
+
+
+def committed_install(volume):
     journal = volume / INSTALL / "journal"
-    receipt = volume / "vf2/maint/owner-install.log"
-    return (journal.is_file() and journal.read_text().splitlines()[-1:] in (["committed"], ["already-installed"]) and
-            receipt.is_file() and receipt.read_text().splitlines()[-1:] == ["exit=0"])
+    return (
+        (receipt_ends(journal, "committed") or receipt_ends(journal, "already-installed"))
+        and receipt_ends(volume / JOB.parent / "owner-install.log", "exit=0")
+    )
+
+
+def installed_receipt(volume):
+    return committed_install(volume) and not restored_receipt(volume)
+
+
+def mark_factory_restored(volume):
+    marker = volume / JOB.parent / "factory-restored"
+    pending = marker.with_name(marker.name + ".setup-new")
+    with pending.open("xb") as output:
+        output.write(b"factory-restored\n")
+    pending.replace(marker)
+
+
+def prepare_reinstall(volume):
+    if not restored_receipt(volume):
+        raise ValueError("The selected stick no longer has a verified factory restore.")
+    install = volume / INSTALL
+    journal = install / "journal"
+    if journal.exists() and not (
+        receipt_ends(journal, "committed") or receipt_ends(journal, "already-installed")
+    ):
+        raise ValueError("An earlier install is incomplete. Open the stick receipts before retrying.")
+    if not journal.exists() and (install / "backup").exists():
+        raise ValueError("An earlier install left a backup in progress. Open the stick receipts before retrying.")
+    maint = volume / JOB.parent
+    (maint / "reinstall-pending").touch()
+    receipts = (
+        "owner-install.log", "owner-restore.log", "owner-restore.journal",
+        "owner-restore-C.log", "owner-restore-B.log", "pc-verified",
+    )
+    if journal.exists() or any((maint / name).exists() for name in receipts):
+        # Preserve the old backup and receipts in a separate on-stick folder.
+        archive = Path(mkdtemp(prefix="before-reinstall-", dir=install.parent))
+        if install.exists():
+            install.rename(archive / install.name)
+        for name in receipts:
+            source = maint / name
+            if source.exists():
+                source.rename(archive / name)
+    (maint / "factory-restored").unlink(missing_ok=True)
 
 
 def copy_stage(stage, volume, update=False):

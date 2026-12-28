@@ -16,7 +16,7 @@ import ctypes
 from owner_payload import materialize
 from owner_workflow import (
     INSTALL, check_inputs, copy_stage, eligible_sticks, find_stick,
-    format_stick, installed_receipt, set_job,
+    format_stick, installed_receipt, mark_factory_restored, prepare_reinstall, restored_receipt, set_job,
 )
 from setup_image import ROOT
 from wizard_preflight import BACKUP_PREFIX, scan
@@ -335,9 +335,16 @@ class Setup:
             self.error("Choose another stick", "Setup and its inputs must stay on the PC drive.", self.usb)
             return
         update = installed_receipt(volume)
-        heading = "Update this stick?" if update else "Erase this drive?"
+        reinstall = restored_receipt(volume)
+        heading = ("Reinstall using this stick?" if reinstall else
+                   "Update this stick?" if update else "Erase this drive?")
         text = f"{stick['Letter']}: {stick['Model']} · {stick['Size']/1024**3:.1f} GB"
-        text += "\n\nKeep the saves and factory backup." if update else "\n\nAll files will be erased."
+        if reinstall:
+            text += "\n\nSetup will keep your saves and previous backup and take a fresh factory backup."
+        elif update:
+            text += "\n\nKeep the saves and factory backup."
+        else:
+            text += "\n\nAll files will be erased."
         if not messagebox.askyesno(heading, text, default="no"):
             return
         self.chosen = stick["Identity"]
@@ -352,7 +359,13 @@ class Setup:
             current = find_stick(self.chosen)
             if update and not installed_receipt(stick_root(current)):
                 raise ValueError("The verified installation receipt is missing.")
-            destination = stick_root(current) if update else format_stick(current)
+            destination = stick_root(current)
+            if reinstall:
+                prepare_reinstall(destination)
+            elif not update:
+                if restored_receipt(destination) or installed_receipt(destination):
+                    raise ValueError("The stick’s install status changed. Select it again before continuing.")
+                destination = format_stick(current)
             copy_stage(stage, destination, update)
             return manifest
 
@@ -466,6 +479,12 @@ class Setup:
                 self.error("The restore receipt is incomplete", "Keep the stick at this PC and open the receipts.",
                            lambda: self.open_folder(volume / "vf2/maint"), "Open receipts")
                 return
+            try:
+                mark_factory_restored(volume)
+            except OSError as error:
+                self.error("The restore marker could not be saved", str(error),
+                           lambda: self.receipt(volume, outcome), "Retry")
+                return
             self.restore_done()
             return
         if not installed_receipt(volume):
@@ -563,19 +582,17 @@ class Setup:
             return
         stick = self.selected_stick()
         volume = stick_root(stick)
+        if restored_receipt(volume):
+            self.restore_done()
+            return
         if not installed_receipt(volume):
             self.error("The stick is missing an install receipt", "Connect the original installed stick.", self.restore)
             return
         receipts = volume / "vf2/maint"
         legacy = receipts / "owner-restore-C.log"
-        final = receipts / "owner-restore-B.log"
         journal = receipts / "owner-restore.journal"
         legacy_done = legacy.is_file() and legacy.read_text().splitlines()[-1:] == ["exit=0"]
         journal_end = journal.read_text().splitlines()[-1:] if journal.is_file() else []
-        if journal_end == ["factory-restored"] or (
-                final.is_file() and final.read_text().splitlines()[-1:] == ["exit=0"]):
-            self.restore_done()
-            return
         recovering = (legacy_done and not journal.is_file()) or journal_end in (
             ["nandc-verified"], ["write-intent-nandb"]
         )
