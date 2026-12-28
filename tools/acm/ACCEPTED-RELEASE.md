@@ -13,7 +13,7 @@ eb3d9f5643a947d48dbb118895e21ae9731cd0aed29bfa72f23f7216102279f4  vf2/runtime/as
 52ed4682304b4ccedbecbe2fcbe93e61691f450dc8f8dd538debdde3b481a62d  vf2/runtime/bw-watch
 685f54d87cbad5ca0b7cd57c4125de641501542a6207fbf12405e69b217c7c1c  vf2/runtime/clock-watch
 584965f52bebf3a42169e0da9a41ce546e798d0d962976da91c98df6eaefa317  vf2/runtime/compose-icon
-1edc8bba5a51f49b712f44a8342468faeef1c696a697733654c4764634c82a2a  vf2/runtime/daytona.env
+79e2cadeb78673f07b3620cb0cac76da1d7a502336324d340d498bc87bc23c16  vf2/runtime/daytona.env
 78e287336ba033561c43d16148130681b686c8cf7bba245eba1176955a8663f5  vf2/runtime/daytona-acm
 4efc5f0d88d7ef43852a6afcd52c9e3a97243353c9ebbcb41de8a571404bc0f8  vf2/runtime/daytona-lcd-pace.so
 23fcae76a380d3f3a4a35396ee2c7ebbd32ad03a6c7f3ff6ff42507ef442b71b  vf2/runtime/de-scale-guardian
@@ -51,7 +51,7 @@ NAND (production pair): B `b5700e29`, C `6884253b`. Factory: B `0ea0a7b9`, C `17
 | VF2 panel | 57.52 Hz LCD retime: lcd-guardian on-session + lcd-pace.so | run-overlay-game | R273/R276 |
 | VF2 controls | arcade button order: GPK + volume (Coin+Z / Coin+C), exit Start+Coin | vf2-acm | R303/R304; must never regress |
 | Daytona panel | 57.52 Hz retime via daytona-lcd-pace.so + guardian; falls back to stock 60 Hz on failure | run-overlay-game (`DAYTONA_FIXED_PACING=1`, `VF2_PRESENT_AT_TICK=1`) | user chose it 2026-12-27 |
-| Daytona draw | `DAYTONA_ADAPTIVE_DRAW=1` (**known cost**: ~12% of race ticks without a new frame live) | daytona.env | open; changing it needs the user's go |
+| Daytona draw | adaptive draw **off** (`DAYTONA_ADAPTIVE_DRAW` absent); only the fixed-pacing backlog skip remains | daytona.env | user go 2026-12-28 ("fix 1 right now") |
 | Daytona TGP | `DAYTONA_TGP_QUANTUM_US=400` (3D updates on every race tick) | daytona.env | verified 2026-12-27 on all 3 courses |
 | Daytona steering | Saturn '95 digital ease (`digital_race`); course/transmission selectors debounced | daytona-acm | R308 |
 | Daytona pedals | Saturn '95 accumulators (throttle +10/20 Hz tick, release plateau above 176) | daytona-acm | R323 (release plateau under review) |
@@ -60,7 +60,7 @@ NAND (production pair): B `b5700e29`, C `6884253b`. Factory: B `0ea0a7b9`, C `17
 | Daytona extras | `DAYTONA_STOCK_OVERLAY=1`, atlas preload + bank on | run-overlay-game | R302 |
 | Diagnostics | no capture or trial files on the stick (`daytona-capture.env`, `daytona-trial.txt`, `daytona-bench.run` absent) | n/a | 2026-12-28 |
 
-The full daytona.env (`1edc8bba`) and env.sh (`f3fab7ed`) are pinned by hash above. Any line added, removed or changed in either one counts as a flag change and goes in the checklist.
+The full daytona.env (`79e2cade`) and env.sh (`f3fab7ed`) are pinned by hash above. Any line added, removed or changed in either one counts as a flag change and goes in the checklist.
 
 ## 3. Accepted results (live, real launch path)
 
@@ -69,7 +69,7 @@ These are measured from the stick, launched from the stock menu with the shipped
 | What | Accepted value | Source |
 | --- | --- | --- |
 | Daytona guest rate (race) | 57.53 ticks/s | passive capture 2026-12-28 (`build/daytona/passive-capture/results-20261228`) |
-| Daytona presented frames (race) | 50.5 swaps/s; 12.2% of ticks without a swap; swap gap p50/p99 17.45/35.04 ms | same |
+| Daytona presented frames (race) | adaptive on (superseded): 50.5 swaps/s, 12.2% no-swap, p50/p99 17.45/35.04 ms. Adaptive off: **unmeasured live**; offline model ~57.4 swaps/s with more late presents | same |
 | Daytona audio | 2 recovered underruns in about 100 s | same |
 | Daytona controls | coin/start/steer/gas/brake/shift/view respond; course + transmission selectors; initials entry; exit to menu | user play 2026-12-27/28 |
 | VF2 | Dural live skips 754/23,100 and 643/18,600; input-to-pan p50/p95 47.98/50.94 ms | EXPERIMENT-LOG "Adopted baseline; performance target open" |
@@ -93,3 +93,4 @@ These are measured from the stick, launched from the stock menu with the shipped
 
 - 2026-12-28: file created from the user's stick after the Daytona 57.52 Hz pacing + initials install (daytona-acm `78e28733`, run-overlay-game `00248e38`, daytona-lcd-pace.so `4efc5f0d`).
 - 2026-12-28: restored the user's 40 local menu-art PNGs (`vf2/stock/images/...`) from the PC archive `local-menu-art`. All 40 hashes were verified on the stick, and the placeholder copies were archived. Art stays local-only, so it is not in the release package or git. The runtime manifest is unchanged.
+- 2026-12-28: removed `export DAYTONA_ADAPTIVE_DRAW=1` from daytona.env (`1edc8bba` → `79e2cade`), with the user's go. Checklist: only that file changed. Flag diff = that one line. Binary/launcher unchanged (`78e28733`/`00248e38`). From source (daytona-mini-trial 25ec4a7, acm_main.cpp ~2205-2222/2725), adaptive_draw only gates the predictive skip; the backlog deadline skip comes from `DAYTONA_FIXED_PACING`, and `input.poll` runs every tick, so the controls path is untouched. The launcher never sets ADAPTIVE. Presented frames and audio underruns are unmeasured live; the user accepted shipping before measuring. Rollback: the previous daytona.env is saved under `build/daytona/release-adaptive-off/before/`.
