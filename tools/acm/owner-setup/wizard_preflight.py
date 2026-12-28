@@ -81,7 +81,7 @@ def scan(folder, scratch):
     manifest = json.loads((ROOT / "rom-manifest.json").read_text(encoding="utf-8"))
     roms = {}
     for key, requirement in manifest["requirements"].items():
-        label = requirement["label"]
+        label = f"{requirement['label']} · {manifest['target_romset']}"
         output = scratch / f"{key}.zip"
         try:
             source_count = normalize_roms(archives, manifest["sets"][key], output,
@@ -90,7 +90,10 @@ def scan(folder, scratch):
             rows[label] = (False, str(error))
         else:
             roms[key] = output
-            rows[label] = (True, f"Verified all {len(manifest['sets'][key])} files across {source_count} ZIP(s).")
+            detail = f"Verified all {len(manifest['sets'][key])} files across {source_count} ZIP(s)."
+            if "io_device" in requirement:
+                detail += f" Includes the required {requirement['io_device']} device ROM."
+            rows[label] = (True, detail)
 
     release = folder / "usb-release"
     release_ok = all((release / name).is_file() for name in (

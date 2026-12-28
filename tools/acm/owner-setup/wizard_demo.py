@@ -77,8 +77,8 @@ def run(setup, backend, manifest, output, create_window):
         capture(hwnd, output / f"{name}.png")
 
     demo.preflight_result(({key: (True, detail) for key, detail in (
-        ("ACM-CFW kit", "Owner kit ZIP"), ("VF2 ROM ZIP", "Validated archive"),
-        ("Daytona ROM ZIP", "Validated archive"), ("Setup files", "Included"),
+        ("ACM-CFW kit", "Owner kit ZIP"), ("Virtua Fighter 2 (vf2.zip, Version 2.1) · MAME 0.289", "Verified all 36 files across 1 ZIP(s)."),
+        ("Daytona USA (daytona.zip, Revision A) · MAME 0.289", "Verified all 35 files across 2 ZIP(s). Includes the required model1io device ROM."), ("Setup files", "Included"),
         ("Backup space", "The backup will be saved beside Setup."),
     )}, None))
     shot("01-preflight")
@@ -159,12 +159,12 @@ def run(setup, backend, manifest, output, create_window):
     shot("21-stick-updated")
     diagnostics = {
         "ACM-CFW kit": (True, "Owner kit ZIP"),
-        "Virtua Fighter 2 (vf2, Version 2.1)": (False, "This looks like another revision (32 of 36 files match). Add the required vf2 parent set."),
-        "Daytona USA (daytona, Revision A)": (False, "Missing I/O board ROM epr-14869c.25. Add a verified copy beside the daytona set in a ZIP."),
+        "Virtua Fighter 2 (vf2.zip, Version 2.1) · MAME 0.289": (False, "This looks like another revision (32 of 36 files match). Add the required vf2 parent set."),
+        "Daytona USA (daytona.zip, Revision A) · MAME 0.289": (False, "Missing epr-14869c.25 from MAME's model1io device. Add model1io.zip from the same romset."),
     }
     demo.preflight_result((diagnostics, None))
     shot("22-missing-io-and-wrong-revision")
-    diagnostics["Daytona USA (daytona, Revision A)"] = (
+    diagnostics["Daytona USA (daytona.zip, Revision A) · MAME 0.289"] = (
         False, "Damaged or unreadable file: epr-14869c.25. Replace it with a verified copy."
     )
     demo.preflight_result((diagnostics, None))

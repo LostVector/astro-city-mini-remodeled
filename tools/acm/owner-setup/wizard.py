@@ -250,8 +250,9 @@ class Setup:
         ready = all(ok for ok, _ in self.rows.values())
         self.show(0, "Set up your Astro City Mini",
                   "You need a removable USB stick of 2 GB or more and the Mini's USB data cable. "
-                  "Put the ROM ZIPs for the sets below beside Setup. Non-merged, split, and merged sets work "
-                  "when all required files match. Daytona also needs epr-14869c.25.",
+                  "Put these MAME 0.289 ROM sets beside Setup: vf2.zip (Virtua Fighter 2, Version 2.1) "
+                  "and daytona.zip (Daytona USA, Revision A). Add model1io.zip unless Daytona already "
+                  "includes epr-14869c.25. MAME 0.287 and later work if the files match.",
                   self.usb if ready else None)
         if not ready:
             self.label(f"Put the missing items here: {self.directory}", style="Bad.TLabel")
