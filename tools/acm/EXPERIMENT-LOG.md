@@ -383,3 +383,7 @@ The 209170 ms entry is uptime, not an elapsed write interval. The cabinet BusyBo
 
 - **Installed:** VF2 8ae35a3c and Daytona 7c1ca362 (release recipes from save-ui-native a743bd7), plus the b797374 launcher, supervisor and overlay scripts, lcd-guardian bc6cf05e and lcd-pace.so 7895216f. Offline gates passed first: slot save, Load exit 74, guardian re-arm, exact resume, held-key re-arm replay, and closed-menu replays for both games.
 - **Result:** the user reports that in-game Load now works on the cabinet. Pending: confirmation of input after the menu closes, whether drops occur without the menu, and Daytona save/load.
+
+### 2026-12-28 · Daytona Saturn-style slide rules D1–D3
+
+**REJECTED FOR RELEASE.** The literal Saturn front-slip change worsened the direct Beginner replay. The arcade-native D1 zero-drive recovery, D2 timer ceiling, and D3 stricter onset entered no slide on the Beginner waypoint route. All arms returned a 27.67-second best displayed lap, progress 528 at tick 6800, 70 lateral tire-effect ticks and 1645 track-contact ticks. The Expert standing starts entered slides. D1 shortened the Manual timer, D3 shortened Auto and increased Manual duration, and D2's new limit remained unexercised. None changed the measured launch wheelspin, spin-outs, progress or contacts. Patch-off ARM geometry, state and NVRAM matched all three release replays. Keep physics unchanged and capture the user's normal driving before selecting another chassis intervention. Evidence: `026fc5b`, `build/daytona/digital-chassis/slide-receipt.md`.
