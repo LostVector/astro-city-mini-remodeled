@@ -9,6 +9,11 @@ from setup_image import KIT, ROOT, normalize_roms, persistent_kernel, validate_k
 
 BACKUP_PREFIX = "Astro City Mini backup "
 BACKUP_SPACE = 600 * 1024**2
+KIT_RELEASE_URL = "https://github.com/acm-cfw/acm-cfw.github.io/releases/tag/acm-alpha-v0.1"
+KIT_HELP = (
+    "Get acm-install_20221203.zip from the ACM-CFW project (Astro City Mini alpha 0.1). "
+    "Only this ZIP is needed. Skip the Batocera image."
+)
 FEL_FILES = {
     "sunxi-fel.exe": "626a16c6fa8ff9638a52222452d7bed7f5922537f530494be4ba0845bca23203",
     "libusb-1.0.dll": "20e5ce87947c79c83624dea087fe195cc8219bbd06e7ec2cd7eb025d9d16a73f",
@@ -76,21 +81,21 @@ def scan(folder, scratch):
                 rows["ACM-CFW kit"] = (True, path.name)
                 break
     if kit is None:
-        rows["ACM-CFW kit"] = (False, "Put the intact ACM-CFW 20221203 ZIP or extracted kit here.")
+        rows["ACM-CFW kit"] = (False, KIT_HELP)
 
     manifest = json.loads((ROOT / "rom-manifest.json").read_text(encoding="utf-8"))
     roms = {}
     for key, requirement in manifest["requirements"].items():
-        label = requirement["label"]
+        label = f"{requirement['label']} · {manifest['target_romset']}"
         output = scratch / f"{key}.zip"
         try:
-            source_count = normalize_roms(archives, manifest["sets"][key], output,
+            normalize_roms(archives, manifest["sets"][key], output,
                                           parent=key, requirement=requirement)
         except VALIDATION_ERRORS as error:
             rows[label] = (False, str(error))
         else:
             roms[key] = output
-            rows[label] = (True, f"Verified all {len(manifest['sets'][key])} files across {source_count} ZIP(s).")
+            rows[label] = (True, f"{len(manifest['sets'][key])} files verified. 0.287+ if files match.")
 
     release = folder / "usb-release"
     release_ok = all((release / name).is_file() for name in (

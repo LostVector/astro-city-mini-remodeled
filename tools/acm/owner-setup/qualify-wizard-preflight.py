@@ -39,7 +39,7 @@ def main():
             shutil.copyfile(args.kit / "data" / name, buried / "data" / name)
         shutil.copyfile(args.vf2, buried / "ignored.zip")
         rows, _ = preflight()
-        assert all(not rows[label][0] for label in ("ACM-CFW kit", "Virtua Fighter 2 (vf2, Version 2.1)", "Daytona USA (daytona, Revision A)"))
+        assert all(not rows[label][0] for label in ("ACM-CFW kit", "Virtua Fighter 2 (vf2.zip, Version 2.1) · MAME 0.289", "Daytona USA (daytona.zip, Revision A) · MAME 0.289"))
         print("PASS missing kit, wrong ROM, unrelated ZIP, ignored backup directory")
 
         shutil.copyfile(args.vf2, folder / "arbitrary-one.zip")

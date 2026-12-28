@@ -109,7 +109,10 @@ def normalize_roms(inputs, records, output, *, parent=None, requirement=None):
             raise ValueError(f"Damaged or unreadable file: {name}. Replace it with a verified copy.")
         io = requirement.get("io")
         if io in missing and io not in wrong and len(missing) == 1:
-            raise ValueError(f"Missing I/O board ROM {io}. Add a verified copy beside the {parent} set in a ZIP.")
+            device = requirement.get("io_device")
+            if device:
+                raise ValueError(f"Missing {io} from MAME's {device} device. Add {device}.zip from the same romset.")
+            raise ValueError(f"Missing I/O board ROM {io}.")
         program = set(requirement.get("program", ()))
         if len(verified) >= len(records) // 2 and program and program.issubset(missing) and (wrong or len(missing) <= len(program) + 2):
             raise ValueError(f"This looks like another revision ({len(verified)} of {len(records)} files match). Add the required {parent} parent set.")

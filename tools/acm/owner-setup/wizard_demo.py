@@ -77,11 +77,12 @@ def run(setup, backend, manifest, output, create_window):
         capture(hwnd, output / f"{name}.png")
 
     demo.preflight_result(({key: (True, detail) for key, detail in (
-        ("ACM-CFW kit", "Owner kit ZIP"), ("VF2 ROM ZIP", "Validated archive"),
-        ("Daytona ROM ZIP", "Validated archive"), ("Setup files", "Included"),
+        ("ACM-CFW kit", "Owner kit ZIP"), ("Virtua Fighter 2 (vf2.zip, Version 2.1) · MAME 0.289", "36 files verified. 0.287+ if files match."),
+        ("Daytona USA (daytona.zip, Revision A) · MAME 0.289", "35 files verified. 0.287+ if files match."), ("Setup files", "Included"),
         ("Backup space", "The backup will be saved beside Setup."),
     )}, None))
     shot("01-preflight")
+    assert not demo.scrollbar.winfo_ismapped(), "Passing preflight scrolls"
     demo.usb()
     assert demo.selected_stick() == mock_stick
     shot("02-usb-stick")
@@ -159,14 +160,24 @@ def run(setup, backend, manifest, output, create_window):
     shot("21-stick-updated")
     diagnostics = {
         "ACM-CFW kit": (True, "Owner kit ZIP"),
-        "Virtua Fighter 2 (vf2, Version 2.1)": (False, "This looks like another revision (32 of 36 files match). Add the required vf2 parent set."),
-        "Daytona USA (daytona, Revision A)": (False, "Missing I/O board ROM epr-14869c.25. Add a verified copy beside the daytona set in a ZIP."),
+        "Virtua Fighter 2 (vf2.zip, Version 2.1) · MAME 0.289": (False, "This looks like another revision (32 of 36 files match). Add the required vf2 parent set."),
+        "Daytona USA (daytona.zip, Revision A) · MAME 0.289": (False, "Missing epr-14869c.25 from MAME's model1io device. Add model1io.zip from the same romset."),
     }
     demo.preflight_result((diagnostics, None))
     shot("22-missing-io-and-wrong-revision")
-    diagnostics["Daytona USA (daytona, Revision A)"] = (
+    diagnostics["Daytona USA (daytona.zip, Revision A) · MAME 0.289"] = (
         False, "Damaged or unreadable file: epr-14869c.25. Replace it with a verified copy."
     )
     demo.preflight_result((diagnostics, None))
     shot("23-damaged-rom")
+    from wizard_preflight import KIT_HELP
+    demo.preflight_result(({key: (ok, detail) for key, ok, detail in (
+        ("ACM-CFW kit", False, KIT_HELP),
+        ("Virtua Fighter 2 (vf2.zip, Version 2.1) · MAME 0.289", True, "36 files verified. 0.287+ if files match."),
+        ("Daytona USA (daytona.zip, Revision A) · MAME 0.289", True, "35 files verified. 0.287+ if files match."),
+        ("Setup files", True, "Included"),
+        ("Backup space", True, "The backup will be saved beside Setup."),
+    )}, None))
+    shot("24-missing-kit")
+    assert not demo.scrollbar.winfo_ismapped(), "Missing-kit preflight scrolls"
     root.destroy()
