@@ -77,11 +77,12 @@ def run(setup, backend, manifest, output, create_window):
         capture(hwnd, output / f"{name}.png")
 
     demo.preflight_result(({key: (True, detail) for key, detail in (
-        ("ACM-CFW kit", "Owner kit ZIP"), ("Virtua Fighter 2 (vf2.zip, Version 2.1) · MAME 0.289", "Verified all 36 files across 1 ZIP(s)."),
-        ("Daytona USA (daytona.zip, Revision A) · MAME 0.289", "Verified all 35 files across 2 ZIP(s). Includes the required model1io device ROM."), ("Setup files", "Included"),
+        ("ACM-CFW kit", "Owner kit ZIP"), ("Virtua Fighter 2 (vf2.zip, Version 2.1) · MAME 0.289", "36 files verified. 0.287+ if files match."),
+        ("Daytona USA (daytona.zip, Revision A) · MAME 0.289", "35 files verified. 0.287+ if files match."), ("Setup files", "Included"),
         ("Backup space", "The backup will be saved beside Setup."),
     )}, None))
     shot("01-preflight")
+    assert not demo.scrollbar.winfo_ismapped(), "Passing preflight scrolls"
     demo.usb()
     assert demo.selected_stick() == mock_stick
     shot("02-usb-stick")
@@ -169,4 +170,14 @@ def run(setup, backend, manifest, output, create_window):
     )
     demo.preflight_result((diagnostics, None))
     shot("23-damaged-rom")
+    from wizard_preflight import KIT_HELP
+    demo.preflight_result(({key: (ok, detail) for key, ok, detail in (
+        ("ACM-CFW kit", False, KIT_HELP),
+        ("Virtua Fighter 2 (vf2.zip, Version 2.1) · MAME 0.289", True, "36 files verified. 0.287+ if files match."),
+        ("Daytona USA (daytona.zip, Revision A) · MAME 0.289", True, "35 files verified. 0.287+ if files match."),
+        ("Setup files", True, "Included"),
+        ("Backup space", True, "The backup will be saved beside Setup."),
+    )}, None))
+    shot("24-missing-kit")
+    assert not demo.scrollbar.winfo_ismapped(), "Missing-kit preflight scrolls"
     root.destroy()

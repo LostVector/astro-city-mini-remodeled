@@ -11,6 +11,8 @@ To refresh a built Setup package to the accepted USB release, run `python assemb
 ## Owner steps and physical states
 Use a removable USB stick of 2 GB or more. Windows must show it as a removable USB volume with one visible partition. After confirmation, a fresh install erases the selected stick and creates one MBR FAT32 partition starting at 1 MiB, with 4 KiB clusters. Setup uses at most 8 GiB and leaves the rest unallocated. Updates and reinstalls reuse the existing partition. The Mini's maintenance init mounts the first partition as vfat at /dev/sda1.
 
+Setup is for the original Astro City Mini. If the ACM-CFW kit is missing, **Open download page** opens the official [ACM-CFW alpha 0.1 release](https://github.com/acm-cfw/acm-cfw.github.io/releases/tag/acm-alpha-v0.1) in your browser. Download acm-install_20221203.zip and leave it zipped beside AstroCityMiniSetup.exe. Skip the Batocera disk image. Setup verifies the kit locally.
+
 Put the ROM ZIPs beside Setup. Use the MAME 0.289 romset. The manifest was checked against MAME 0.287's listxml output, and the vf2, daytona, and model1io ROM definitions match in 0.289. All 36 required Virtua Fighter 2 Version 2.1 files match vf2.zip. Of the 35 required Daytona USA Revision A files, 34 match daytona.zip. The remaining file, epr-14869c.25 (CRC32 24b68e64), is the required BIOS option for the model1io device. Add model1io.zip from the same romset unless your daytona.zip already includes that ROM. A non-merged set built with devices can include it directly. Split, merged and standalone ZIPs work when the combined files match the manifest. MAME 0.287 and later also work when their ROM hashes match. Setup ignores unneeded MAME members and writes the canonical archives for the release binaries.
 
 
