@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 test "$#" = 2 || { echo "usage: $0 <source-tree> <output-directory>" >&2; exit 2; }
+recipe=$(cd "$(dirname "$0")" && pwd)
 tree=$(cd "$1" && pwd)
 mkdir -p "$2"
 out=$(cd "$2" && pwd)
@@ -30,3 +31,5 @@ else
     sh "$(dirname "$0")/vf2-train-release.sh" "$tree" "$out"
 fi
 sha256sum "$out/vf2-acm"
+cp "$recipe/arm-a-env.sh" "$out/env.sh"
+sh "$recipe/check-stick-env.sh" "$out/env.sh"

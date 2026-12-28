@@ -1,0 +1,44 @@
+param(
+    [Parameter(Mandatory)][string]$Output,
+    [Parameter(Mandatory)][string]$ArmAssets
+)
+$ErrorActionPreference = 'Stop'
+$root = $PSScriptRoot
+$expected = '6.12.0'
+$version = python -m PyInstaller --version
+if ($LASTEXITCODE -ne 0 -or $version -ne $expected) {
+    throw "Build with Python 3.12 and PyInstaller $expected."
+}
+$outputPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
+if (Test-Path -LiteralPath $outputPath) { throw 'Select a new output path.' }
+$files = @('rom-manifest.json', 'windows-stick.ps1', 'prepare-kit-ram-test.py',
+           'run-kit-arm.py', 'archive-maintenance-dump.py', 'build-kit-nandargs-memboot.py',
+           'build-maintenance-ramdisk.py', 'maintenance-init.sh', 'maintenance-job.sh',
+           'maintenance-progress.sh', 'device-adapter.sh', 'installer-init.sh')
+$data = foreach ($name in $files) { '--add-data'; "$root/$name;." }
+$assets = (Resolve-Path -LiteralPath $ArmAssets).Path
+foreach ($name in @('busybox', 'bootstatus-production', 'bootstatus-maintenance', 'usb-poll-delay')) {
+    $data += @('--add-data', "$assets/$name;owner-assets")
+}
+$data += @('--add-data', "$root/../release/r1b/init-release;owner-assets")
+$sources = @{
+    'busybox_1.35.0.orig.tar.bz2' = 'faeeb244c35a348a334f4a59e44626ee870fb07b6884d68c10ae8bc19f83a694'
+    'busybox_1.35.0-4+deb12u1.debian.tar.xz' = '1cacbe095ef4880ea7879933c8e3c5075d1527cd6fbcb626a9b41e5daefd1a46'
+    'busybox_1.35.0-4+deb12u1.dsc' = '9c01fe128b0eeded371c70e37d474fdb5055f71b5d0a778db44c6b0c62d3a7fa'
+    'NOTICE' = '336d995e819d3a7a3fdbf3f5041c07094f75ee849acb3bb742b7503d45786329'
+}
+foreach ($name in ($sources.Keys | Sort-Object)) {
+    $file = "$assets/busybox-source/$name"
+    if ((Get-FileHash -LiteralPath $file).Hash -ne $sources[$name]) {
+        throw "BusyBox corresponding source failed verification: $name"
+    }
+    $data += @('--add-data', "$file;licenses/busybox-source")
+}
+$data += @('--add-data', "$root/Inter-OFL.txt;licenses")
+$env:PYTHONHASHSEED = '0'
+$env:SOURCE_DATE_EPOCH = '1798358400'
+$options = @('--noconfirm', '--onedir', '--name', 'AstroCityMiniSetup',
+    '--distpath', "$outputPath/release", '--workpath', "$outputPath/work", '--specpath', $outputPath,
+    '--paths', $root, '--paths', "$root/..", '--hidden-import', 'prepare_kit_inputs')
+python -m PyInstaller @options @data "$root/wizard.py"
+if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed.' }

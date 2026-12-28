@@ -1,0 +1,96 @@
+# Accepted release: pinned flags, results and the no-regression checklist
+
+This file is the single source of truth for what the user has accepted on the stick. Anything new for the stick (a binary, launcher, env, boot file or NAND image) must come with this file's checklist filled in. Change this file only when the user accepts a new state. Record the date, what changed and why in the changelog at the bottom.
+
+## 1. Pinned stick files (accepted 2026-12-28)
+
+These are the SHA-256 hashes of every runtime and boot file on the user's stick, `vf2/runtime/` and `boot/`. Every file in a new release must either match this list or appear in the checklist's change table.
+
+```
+61f010f0be099d4b18e3aa07d32dbe3c162b7ebc4a06b7e46247a70f786b5307  boot/batocera
+eb3d9f5643a947d48dbb118895e21ae9731cd0aed29bfa72f23f7216102279f4  vf2/runtime/asound.conf
+0f313cc39f3f22d0ad8bf81079d6541d266ba1c9994c05adbe8f7c7c69c74d70  vf2/runtime/atlas-bank.txt
+52ed4682304b4ccedbecbe2fcbe93e61691f450dc8f8dd538debdde3b481a62d  vf2/runtime/bw-watch
+685f54d87cbad5ca0b7cd57c4125de641501542a6207fbf12405e69b217c7c1c  vf2/runtime/clock-watch
+584965f52bebf3a42169e0da9a41ce546e798d0d962976da91c98df6eaefa317  vf2/runtime/compose-icon
+79e2cadeb78673f07b3620cb0cac76da1d7a502336324d340d498bc87bc23c16  vf2/runtime/daytona.env
+78e287336ba033561c43d16148130681b686c8cf7bba245eba1176955a8663f5  vf2/runtime/daytona-acm
+4efc5f0d88d7ef43852a6afcd52c9e3a97243353c9ebbcb41de8a571404bc0f8  vf2/runtime/daytona-lcd-pace.so
+23fcae76a380d3f3a4a35396ee2c7ebbd32ad03a6c7f3ff6ff42507ef442b71b  vf2/runtime/de-scale-guardian
+f3fab7edf64777a60210825eb75f88716be1b63a891652af3b07c8a1c5561575  vf2/runtime/env.sh
+22f492d7c5578a2b620c681f87c61fbe855a9b6a8cce84f31d216e591a662f43  vf2/runtime/evlog
+e6434de399b27af773b542a9000c983beb27550d1534c09a9a5cfa9456f2a700  vf2/runtime/kit_opp_actuator.ko
+bc6cf05e541be5fef1b908de1b70f1710329d5f68a7f91064dc5bfd13209845a  vf2/runtime/lcd-guardian
+7895216f5c4bf32d91e95f02d3355fc22498ccbe81504df7e3315022d1669ad6  vf2/runtime/lcd-pace.so
+2adf0ced7f4b30641a8ab6d7a953bc871bdbab5ce3eca1d1ee2cf180b21f064d  vf2/runtime/ld-linux-armhf.so.3
+22fe3333e72c5238b5561470aa85c1984bc1cec3f9334a680e61ef7811b03b8c  vf2/runtime/libatomic.so.1
+4cf55e257b458b440f4240b41ce68f6e0a85a4bc0f4a4b205265065206795e6c  vf2/runtime/libc.so.6
+e42c3f8c09142f4d55e5baaba3eff5b5dbe5c5d6a117de8c9392405983c8cf26  vf2/runtime/libdl.so.2
+6fd3aac66bb006b1c9b738402ac91bbaaa52a44cbb17c8b1d54062f1a6fff8a3  vf2/runtime/libgcc_s.so.1
+df5164f39f04d05fbe796d7b5b7c6d66be3113e612882c7b57bbdaa52f586e84  vf2/runtime/libm.so.6
+c7c5089f56dd122797b4393020aa673c5fffde89395e260843e5225671114e02  vf2/runtime/libpthread.so.0
+353b582e366cf502a639e9e977e642fe3c2f01e9ecfa453b2f8ad98ec5f9e2c9  vf2/runtime/librt.so.1
+924bff3270f73871629271c20b1df420baf5927127cb75e99aa4730e8f96efc0  vf2/runtime/mbus-guardian
+de1cde9dcdc341f25a9dba51f2f445a744255f4455c3c749ed10f5faafd58554  vf2/runtime/overlay-games.sh
+83297670358f268ee3099d89563f8084716062f91519a3391552bb5bb0ad9e1c  vf2/runtime/profile.sh
+00248e38941ace82f521edb3654c5c068149189c3bdd7ec6bc1a1e51d44b2216  vf2/runtime/run-overlay-game
+24164583bbace26366362f66b4bf8ef07e61c11f2b5e6debf12fe70bf0f6944f  vf2/runtime/sim-affinity.so
+8ae35a3ca6e5eb0af3ba1b96b6f0d57555151593aae06cce3b68ade449029bc6  vf2/runtime/vf2-acm
+93c13c9f28a30d0af6875d79c7f4f6270ec689d8bde8dd337775acf0c3b56360  vf2/runtime/vf2-mqreset
+a3bd68ccbbd76155b0c49c24bafe3cc53a285fa06e4a4d26cdfe63fd368537a7  vf2/runtime/vf2-supervisor
+```
+
+NAND (production pair): B `b5700e29`, C `6884253b`. Factory: B `0ea0a7b9`, C `17384579`.
+
+## 2. Pinned behavior and flags
+
+| Area | Accepted setting | Where it is set | Why / accepted on |
+| --- | --- | --- | --- |
+| VF2 clock | 1344 MHz at 1.400 V; 1200 MHz/1.320 V idle | nandc kernel #31, `/etc/vf2-opp-cap` | R337, 2026-12-19 |
+| VF2 speed | sim locked to 57.52 Hz; a late frame repeats the image, the game never slows | env.sh, R329/R330 | user rule 2026-12-15 |
+| VF2 panel | 57.52 Hz LCD retime: lcd-guardian on-session + lcd-pace.so | run-overlay-game | R273/R276 |
+| VF2 controls | arcade button order: GPK + volume (Coin+Z / Coin+C), exit Start+Coin | vf2-acm | R303/R304; must never regress |
+| Daytona panel | 57.52 Hz retime via daytona-lcd-pace.so + guardian; falls back to stock 60 Hz on failure | run-overlay-game (`DAYTONA_FIXED_PACING=1`, `VF2_PRESENT_AT_TICK=1`) | user chose it 2026-12-27 |
+| Daytona draw | adaptive draw **off** (`DAYTONA_ADAPTIVE_DRAW` absent); only the fixed-pacing backlog skip remains | daytona.env | user go 2026-12-28 ("fix 1 right now") |
+| Daytona TGP | `DAYTONA_TGP_QUANTUM_US=400` (3D updates on every race tick) | daytona.env | verified 2026-12-27 on all 3 courses |
+| Daytona steering | Saturn '95 digital ease (`digital_race`); course/transmission selectors debounced | daytona-acm | R308 |
+| Daytona pedals | Saturn '95 accumulators (throttle +10/20 Hz tick, release plateau above 176) | daytona-acm | R323 (release plateau under review) |
+| Daytona initials | `DAYTONA_PANEL_NAME_ENTRY=1`: one letter per tap, gas confirms | run-overlay-game | 2026-12-27/28 |
+| Daytona assists | all off (`DAYTONA_ASSIST_*` unset) | run-overlay-game | user unsure about input changes |
+| Daytona extras | `DAYTONA_STOCK_OVERLAY=1`, atlas preload + bank on | run-overlay-game | R302 |
+| Diagnostics | no capture or trial files on the stick (`daytona-capture.env`, `daytona-trial.txt`, `daytona-bench.run` absent) | n/a | 2026-12-28 |
+
+The full daytona.env (`79e2cade`) and env.sh (`f3fab7ed`) are pinned by hash above. Any line added, removed or changed in either one counts as a flag change and goes in the checklist.
+
+## 3. Accepted results (live, real launch path)
+
+These are measured from the stick, launched from the stock menu with the shipped files. They are the baselines a new release must not fall below. Results from benches, QEMU or `--full-draw` runs **don't count** here.
+
+| What | Accepted value | Source |
+| --- | --- | --- |
+| Daytona guest rate (race) | 57.53 ticks/s | passive capture 2026-12-28 (`build/daytona/passive-capture/results-20261228`) |
+| Daytona presented frames (race) | adaptive on (superseded): 50.5 swaps/s, 12.2% no-swap, p50/p99 17.45/35.04 ms. Adaptive off: **unmeasured live**; offline model ~57.4 swaps/s with more late presents | same |
+| Daytona audio | 2 recovered underruns in about 100 s | same |
+| Daytona controls | coin/start/steer/gas/brake/shift/view respond; course + transmission selectors; initials entry; exit to menu | user play 2026-12-27/28 |
+| VF2 | Dural live skips 754/23,100 and 643/18,600; input-to-pan p50/p95 47.98/50.94 ms | EXPERIMENT-LOG "Adopted baseline; performance target open" |
+| VF2 controls | GPK, volume, pause/save/load, exit | user acceptance 2026-12-27 |
+| Boot | no stick → stock menu; stick → "Starting from USB..." → enhanced menu | acceptance 2026-12-27 |
+| Temperature | Daytona ≤ 49 °C, VF2 ≤ 67 °C observed | receipts |
+
+## 4. Ship checklist (fill in a copy for every change; no stick write until every line is answered)
+
+1. **Manifest diff:** list every file whose hash differs from section 1, with its old and new hash, its source commit, and a one-line reason. Any extra or missing file is an error unless it's listed.
+2. **Flag diff:** diff daytona.env, env.sh and the env exports in run-overlay-game against the accepted ones. Every changed flag needs a reason, and changes to section 2 rows need the user's go before shipping.
+3. **Built from the newest commit:** the binary hash is reproducible from the named commit (not a scratch build), and it is the newest intended build ([flash-latest-build-check]).
+4. **Same configuration as measured:** every result claimed for the change was measured with the exact shipped env and launcher, with no bench-only flags (e.g. `--full-draw`, fake input devices).
+5. **Controls preserved:** an input replay through a real evdev path reaches the guest for every control in section 3 (verify-controls-on-binary-swap). The fixtures must use real device identities.
+6. **Results preserved:** for each row in section 3, state whether the change can affect it. If it can, give the new measured value; it must be ≥ the accepted value (or ≤ for latency/underruns/temperature) within noise. If it hasn't been measured, say "unmeasured", and the user decides whether to ship.
+7. **Fallback/rollback:** the previous files are kept on the PC with their hashes, and the restore steps are written down.
+8. **Clean stick:** no trial, bench or capture files are left behind after the change.
+9. **Update this file** when the user accepts the result.
+
+## Changelog
+
+- 2026-12-28: file created from the user's stick after the Daytona 57.52 Hz pacing + initials install (daytona-acm `78e28733`, run-overlay-game `00248e38`, daytona-lcd-pace.so `4efc5f0d`).
+- 2026-12-28: restored the user's 40 local menu-art PNGs (`vf2/stock/images/...`) from the PC archive `local-menu-art`. All 40 hashes were verified on the stick, and the placeholder copies were archived. Art stays local-only, so it is not in the release package or git. The runtime manifest is unchanged.
+- 2026-12-28: removed `export DAYTONA_ADAPTIVE_DRAW=1` from daytona.env (`1edc8bba` → `79e2cade`), with the user's go. Checklist: only that file changed. Flag diff = that one line. Binary/launcher unchanged (`78e28733`/`00248e38`). From source (daytona-mini-trial 25ec4a7, acm_main.cpp ~2205-2222/2725), adaptive_draw only gates the predictive skip; the backlog deadline skip comes from `DAYTONA_FIXED_PACING`, and `input.poll` runs every tick, so the controls path is untouched. The launcher never sets ADAPTIVE. Presented frames and audio underruns are unmeasured live; the user accepted shipping before measuring. Rollback: the previous daytona.env is saved under `build/daytona/release-adaptive-off/before/`.
