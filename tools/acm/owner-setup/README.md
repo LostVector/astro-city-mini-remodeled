@@ -8,16 +8,26 @@ The new production C boots the same #31 kernel and uses the same init as the rev
 
 To refresh a built Setup package to the accepted USB release, run `python assemble-accepted-package.py <previous AstroCityMiniSetup folder> <new output folder>`. It assembles a standalone usb-release tree and a Setup folder with the matching USB payload. The assembler checks the complete boot and runtime file inventory against ACCEPTED-RELEASE.md. It uses the committed Daytona environment and copies the existing Setup executable and placeholder art.
 
-## Owner steps
+## Owner steps and physical states
 
-1. Put the ACM-CFW 20221203 kit ZIP or extracted kit and both ROM ZIPs beside Setup. Open Setup and check the preflight results.
-2. Plug in a removable USB stick of at least 2 GB. Select it and confirm **Erase this drive**.
-3. When Setup is listening, move the stick to the Mini’s 2P port, unplug the Mini’s cable from the PC with the Mini switch ON, then plug the cable back into the PC.
-4. When the Mini shows **DONE - UNPLUG**, unplug it and return the stick to the PC.
-5. Setup verifies the factory backup automatically in **Astro City Mini backup <date>** beside Setup.
-6. At **Setup complete**, the Mini boots stock without the stick and into the enhanced menu with the stick in 2P.
+The Mini switch stays ON. Its single cable provides power and connects to the PC for Setup. Unplugging the cable turns the Mini off. The stick is either at the PC or in the Mini’s 2P port.
 
-The wizard uses one install FEL entry. An existing completed stick receipt enables a stick-only update. **Restore factory** is separate from the install and checks verified archive folders beside Setup. It restores C first and asks for a stock boot check before restoring B.
+| Page | Start state | Owner action | End state |
+| --- | --- | --- | --- |
+| Welcome and preflight | Cable in its current state, stick in its current port | Put the kit and ROM files beside Setup. | Cable and stick stay in place. |
+| Choose a stick / Restore factory | Cable in its current state | Connect the stick to this PC. Choose it and, for restore, a verified factory backup. Confirm the selected operation. | Stick at PC. Cable stays in its current state. |
+| Preparing your stick / Checking the factory backup | Stick at PC | Leave the stick connected to the PC while Setup prepares or checks it. | Stick at PC. |
+| Starting the connection | Stick at PC for a new job, or in its current port after reconnect | Leave the stick in place while Setup starts listening. | Cable and stick stay in place. |
+| Connect the Mini | Setup listening, cable plugged in or unplugged | Move the stick from the PC to the Mini’s 2P port if needed. Plug the Mini cable into the PC, reconnecting it if it is already plugged in. | Cable at PC, stick in 2P. Mini powered. |
+| Sending the installer / Connecting for factory restore | Cable at PC, stick in 2P | Leave both connected. | Mini remains powered. |
+| Installing on the Mini / Restoring factory settings | Cable at PC, stick in 2P | Wait for DONE - UNPLUG. Unplug the Mini cable, then move the stick from 2P to this PC. | Mini unplugged and off, stick at PC. |
+| Saving your factory backup | Mini unplugged, stick at PC | Keep the stick at the PC while Setup verifies the copy. | Mini unplugged, stick at PC. |
+| Setup complete | Mini unplugged, stick at PC | To play, move the stick to 2P and plug in the Mini cable. | Mini powered with stick in 2P. Stock starts when powered without the stick. |
+| Factory restore complete | Mini unplugged, stick at PC | Leave the stick at the PC and plug the Mini cable into the PC or a USB charger. | Mini powered without the stick. Stock menu starts. |
+| Stick updated | Stick at PC, Mini outside an install session | Move the stick back to 2P to use the new release. | Stick in 2P. |
+| Connection interrupted | Cable and stick in their current ports | If the Mini is showing progress, keep both connected. Otherwise unplug its cable if connected, select Reconnect, and wait for the connection page. | Mini off when ready to reconnect, stick in its current port. |
+
+Normal factory restore uses one FEL connection and the existing verified maintenance action. It verifies the first partition before restoring the second and checks both before recording completion. If interrupted, keep the backup and receipts. Reopen Restore factory with the stick at the PC. Setup offers the completion path only for a recorded partial restore, and the Mini verifies the live partition pair before any recovery write. An unrecognized state needs receipt review before a further FEL attempt.
 
 ## Builders and bootstatus
 

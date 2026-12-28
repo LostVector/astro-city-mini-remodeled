@@ -1,4 +1,4 @@
-﻿"""Page-based Windows Setup for the Astro City Mini."""
+"""Page-based Windows Setup for the Astro City Mini."""
 import hashlib
 import os
 from pathlib import Path
@@ -73,6 +73,12 @@ def window_size(root, screen=None):
     scaling = max(1, float(root.tk.call("tk", "scaling")) / (96 / 72))
     screen_width, screen_height = screen or (root.winfo_screenwidth(), root.winfo_screenheight())
     return min(round(760 * scaling), screen_width - 60), min(round(575 * scaling), screen_height - 95)
+
+
+PLAY_INSTRUCTIONS = (
+    "To play, move the stick from this PC to the Mini’s 2P port. With the Mini switch ON, "
+    "plug the Mini’s cable into this PC or a USB charger. Without the stick, it starts the stock menu."
+)
 
 
 class Setup:
@@ -353,7 +359,8 @@ class Setup:
         def ready(manifest):
             self.manifest = manifest
             if update:
-                self.done("Stick updated. Put it back in the Mini to use the new release.")
+                self.done("Move the stick from this PC to the Mini’s 2P port to use the new release.",
+                          title="Stick updated")
             else:
                 self.arm()
         self.work(prepare, ready, lambda error: self.error("The stick could not be prepared", error, self.usb, "Choose a stick"))
@@ -361,7 +368,7 @@ class Setup:
     def arm(self):
         self.transfer_started = False
         self.helper_pid = None
-        self.show(2, "Starting the connection", "Keep the stick at this PC until Setup shows the connection steps.")
+        self.show(2, "Starting the connection", "Leave the stick in its current port until Setup shows the connection steps.")
         self.progress()
 
         def transfer(notify):
@@ -386,28 +393,35 @@ class Setup:
     def fel_event(self, event):
         if event == "listening":
             self.show(2, "Connect the Mini", "")
-            self.label("1. Move the stick to the Mini’s 2P port.", (10, 12))
-            self.label("2. Unplug the Mini’s cable from the PC. Leave the Mini switch ON.", (0, 12))
-            self.label("3. Plug the cable back into the PC.", (0, 12))
+            self.label("1. Move the stick from this PC to the Mini’s 2P port. "
+                       "If it’s already there, leave it in place.", (10, 12))
+            self.label("2. With the Mini switch ON, plug the Mini’s cable into this PC. "
+                       "If it’s already plugged in, unplug it and plug it back in.", (0, 12))
             self.label("Setup is listening and will continue automatically.", style="Step.TLabel")
         else:
-            self.show(2, "Sending the installer", "Leave the cable connected while Setup sends the installer.", locked=True)
+            self.show(2, ("Connecting for factory restore" if self.action.startswith("owner-restore") else "Sending the installer"),
+                      "Keep the Mini’s cable connected to this PC and the stick in the Mini’s 2P port.", locked=True)
             self.progress()
 
     def fel_failed(self, detail):
         (self.cache / "connection-ui.log").write_text(detail, encoding="utf-8")
-        summary = "The Mini didn't connect. Select Reconnect, then unplug the Mini's cable from the PC and plug it back in. Leave the Mini switch ON."
+        summary = ("If the Mini cable is connected, unplug it before selecting Reconnect. "
+                   "Leave the Mini switch ON. Keep the stick in its current port until Setup shows the connection steps.")
         if self.transfer_started:
-            summary = "Check that the Mini is not still installing. " + summary
+            summary = ("If the Mini’s screen still shows progress, leave the cable and stick connected. "
+                       "When the screen stops showing progress, follow its instructions before reconnecting. "
+                       + summary)
         self.transfer_started = False
         self.error("Connection interrupted", summary, self.arm, "Reconnect")
 
     def installing(self):
-        self.show(3, "Installing on the Mini",
-                  "The Mini’s screen shows the progress. When it says DONE - UNPLUG, unplug the Mini and return the stick to this PC.",
-                  locked=True)
+        restoring = self.action.startswith("owner-restore")
+        self.show(3, "Restoring factory settings" if restoring else "Installing on the Mini",
+                  "The Mini’s screen shows the progress. When it says DONE - UNPLUG, unplug the Mini "
+                  "and move the stick from the Mini’s 2P port back to this PC.", locked=True)
         self.progress()
-        self.label("Setup will continue when it sees the installation receipt.", style="Step.TLabel")
+        self.label("Setup will verify the receipt when the stick is back at this PC.",
+                   style="Step.TLabel")
         self.watch_receipt(self.serial)
 
     def watch_receipt(self, serial):
@@ -444,24 +458,28 @@ class Setup:
             self.error("The Mini stopped the job", reason + " Open the stick’s receipt folder.",
                        lambda: self.open_folder(volume / "vf2/maint"), "Open receipts")
             return
-        if self.action != "owner-install":
-            if self.action == "owner-restore-C":
-                self.done("Factory C verified. Boot without the stick and confirm the stock menu. Then return the stick and continue Restore factory.")
-            else:
-                self.done("Factory B and C verified. Unplug the Mini and boot without the stick to check the stock menu.")
+        if self.action.startswith("owner-restore"):
+            journal = volume / "vf2/maint/owner-restore.journal"
+            if self.action == "owner-restore" and (
+                not journal.is_file() or journal.read_text().splitlines()[-1:] != ["factory-restored"]
+            ):
+                self.error("The restore receipt is incomplete", "Keep the stick at this PC and open the receipts.",
+                           lambda: self.open_folder(volume / "vf2/maint"), "Open receipts")
+                return
+            self.restore_done()
             return
         if not installed_receipt(volume):
             self.error("The install receipt is incomplete", "Open the stick’s receipt folder and check its journal.",
                        lambda: self.open_folder(volume / "vf2/maint"), "Open receipts")
         elif (volume / INSTALL / "journal").read_text().splitlines()[-1] == "already-installed":
-            self.done("The Mini already has the production install. Keep your original factory backup.")
+            self.done("The Mini is already set up. Keep your original factory backup. " + PLAY_INSTRUCTIONS)
         else:
             self.save_backup(volume)
 
     def save_backup(self, volume):
         path = next_archive(self.directory)
         self.show(4, "Saving your factory backup",
-                  f"Setup is copying and verifying all seven NAND images.\n\nSaving beside Setup in: {path.name}", locked=True)
+                  f"Keep the stick at this PC while Setup copies and verifies your factory backup.\n\nSaving beside Setup in: {path.name}", locked=True)
         progress = tk.IntVar()
         self.progress(progress)
         source = volume / INSTALL / "backup"
@@ -487,18 +505,24 @@ class Setup:
                   error + "\nFree space in Setup’s folder or reconnect the stick, then retry.",
                   lambda: self.save_backup(volume), "Retry backup"))
 
-    def done(self, summary="Without the stick, the Mini boots stock. With the stick in the 2P port, it opens the enhanced menu."):
+    def done(self, summary=PLAY_INSTRUCTIONS, *, title="Setup complete"):
         self.transfer_started = False
-        self.show(5, "Setup complete", summary, self.root.destroy, next_text="Finish")
+        self.show(5, title, summary, self.root.destroy, next_text="Finish")
         if self.archive:
             self.label(f"Saved beside Setup in: {self.archive.name}")
             ttk.Button(self.body, text="Open folder", command=lambda: self.open_folder(self.archive)).pack(anchor="w", pady=8)
+
+    def restore_done(self):
+        self.action = "restore-choice"
+        self.done("Leave the stick at this PC. With the Mini switch ON, plug the Mini’s cable "
+                  "into this PC or a USB charger. The Mini starts the stock menu.",
+                  title="Factory restore complete")
 
     def restore(self):
         self.action = "restore-choice"
         self.selected.set("")
         self.archive_choice.set("")
-        self.show(0, "Restore factory", "Setup restores C first, then B after you verify a stock boot.",
+        self.show(0, "Restore factory", "Keep the stick at this PC while Setup checks for a verified factory backup.",
                   back=self.welcome)
         self.stick_list = ttk.Frame(self.body)
         self.stick_list.pack(fill="x")
@@ -518,7 +542,7 @@ class Setup:
         self.work(find, self.restore_archives)
 
     def restore_archives(self, paths):
-        self.show(0, "Restore factory", "Choose the verified backup and the installed USB stick.", back=self.welcome)
+        self.show(0, "Restore factory", "Connect the installed USB stick to this PC and choose it and your verified factory backup.", back=self.welcome)
         if not paths:
             self.label(f"Put your verified factory backup folder here: {self.directory}", style="Bad.TLabel")
             ttk.Button(self.body, text="Check again", command=self.restore).pack(anchor="w")
@@ -542,14 +566,27 @@ class Setup:
         if not installed_receipt(volume):
             self.error("The stick is missing an install receipt", "Connect the original installed stick.", self.restore)
             return
-        c = volume / "vf2/maint/owner-restore-C.log"
-        if c.exists() and c.read_text().splitlines()[-1:] != ["exit=0"]:
-            self.error("The earlier restore did not verify", "Open the stick’s receipt folder.",
-                       lambda: self.open_folder(volume / "vf2/maint"), "Open receipts")
+        receipts = volume / "vf2/maint"
+        legacy = receipts / "owner-restore-C.log"
+        final = receipts / "owner-restore-B.log"
+        journal = receipts / "owner-restore.journal"
+        legacy_done = legacy.is_file() and legacy.read_text().splitlines()[-1:] == ["exit=0"]
+        journal_end = journal.read_text().splitlines()[-1:] if journal.is_file() else []
+        if journal_end == ["factory-restored"] or (
+                final.is_file() and final.read_text().splitlines()[-1:] == ["exit=0"]):
+            self.restore_done()
             return
-        action = "owner-restore-B" if c.is_file() else "owner-restore-C"
-        prompt = ("Confirm the Mini reached the stock menu without the stick. Restore factory NAND B?"
-                  if c.is_file() else "Restore factory NAND C?")
+        recovering = (legacy_done and not journal.is_file()) or journal_end in (
+            ["nandc-verified"], ["write-intent-nandb"]
+        )
+        if not recovering and (legacy.is_file() or journal.is_file()):
+            self.error("The earlier restore needs review", "Keep the stick at this PC and open the receipts "
+                       "before trying FEL recovery.",
+                       lambda: self.open_folder(receipts), "Open receipts")
+            return
+        action = "owner-restore-B" if recovering else "owner-restore"
+        prompt = ("Finish the interrupted factory restore with the verified backup?"
+                  if recovering else "Restore the Mini’s original factory software in one connection?")
         if not messagebox.askyesno("Confirm factory restore", prompt, default="no"):
             return
         self.chosen = stick["Identity"]
@@ -571,6 +608,7 @@ class Setup:
 
         def ready(manifest):
             self.action = action
+            self.archive = archive
             self.manifest = manifest
             self.arm()
         self.work(arm, ready)

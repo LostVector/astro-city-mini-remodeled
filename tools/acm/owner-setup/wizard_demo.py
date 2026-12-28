@@ -2,7 +2,9 @@
 import base64
 import os
 from pathlib import Path
+from unittest.mock import patch
 import subprocess
+import sys
 import tkinter as tk
 
 
@@ -41,6 +43,7 @@ $bmp.Dispose()
 def run(setup, backend, manifest, output, create_window):
     import time
 
+    wizard_module = sys.modules[setup.__module__]
     output.mkdir()
     root = create_window()
     scale = float(os.environ.get("ACM_WIZARD_DEMO_SCALE", "1"))
@@ -89,23 +92,68 @@ def run(setup, backend, manifest, output, create_window):
     result = subprocess.run(backend(["run-kit-arm.py", manifest, output / "mock-fel.txt", "--mock"]),
                             capture_output=True, text=True, check=True)
     assert "LISTENING (mock)" in result.stdout and "PASS six mock RAM-transfer commands" in result.stdout
+    demo.show(2, "Starting the connection", "Leave the stick in its current port until Setup shows the connection steps.")
+    demo.progress()
+    shot("04-install-starting")
     demo.fel_event("listening")
-    shot("04-connect")
+    shot("05-install-connect")
+    demo.fel_event("transfer")
+    shot("06-install-transfer")
     demo.installing()
-    shot("05-installing")
+    shot("07-installing")
     demo.archive = demo.directory / "Astro City Mini backup 2026-12-27"
     demo.show(4, "Saving your factory backup",
               f"Setup is copying and verifying all seven NAND images.\n\nSaving beside Setup in: {demo.archive.name}",
               locked=True)
     demo.progress(tk.IntVar(value=56))
-    shot("06-backup")
+    shot("08-backup")
     demo.done()
-    shot("07-done")
-    demo.action = "restore-choice"
+    shot("09-install-done")
+    volume = output / "mock-stick"
+    receipts = volume / "vf2/maint"
+    receipts.mkdir(parents=True)
+    demo.work = lambda *_: None
+    demo.restore()
+    shot("10a-restore-search")
     demo.restore_archives([demo.archive])
-    shot("08-restore")
+    shot("10-restore-selection")
+    demo.inputs = (manifest,)
+    demo.work = lambda *_: None
+    with patch.object(wizard_module, "stick_root", return_value=volume), patch.object(wizard_module, "installed_receipt", return_value=True), \
+         patch.object(wizard_module.messagebox, "askyesno", return_value=True) as confirmation:
+        demo.confirm_restore()
+    assert "in one connection" in confirmation.call_args.args[1]
+    shot("11-restore-checking")
+    demo.action = "owner-restore"
+    demo.arm()
+    shot("12-restore-starting")
+    demo.fel_event("listening")
+    shot("13-restore-connect")
+    demo.fel_event("transfer")
+    shot("14-restore-transfer")
+    demo.installing()
+    shot("15-restoring")
+    (receipts / "owner-restore.journal").write_text("factory-restored\n")
+    demo.receipt(volume, "exit=0")
+    shot("16-restore-done")
+    (receipts / "owner-restore.journal").write_text("nandc-verified\n")
+    demo.restore_archives([demo.archive])
+    with patch.object(wizard_module, "stick_root", return_value=volume), patch.object(wizard_module, "installed_receipt", return_value=True), \
+         patch.object(wizard_module.messagebox, "askyesno", return_value=True) as confirmation:
+        demo.confirm_restore()
+    assert "interrupted" in confirmation.call_args.args[1]
+    demo.action = "owner-restore-B"
+    demo.fel_event("listening")
+    shot("17-recovery-connect")
+    demo.installing()
+    shot("18-recovery-progress")
+    demo.receipt(volume, "exit=0")
+    shot("19-recovery-done")
     demo.action = "owner-install"
     demo.page = 2
     demo.fel_failed("Mock connection timed out.")
-    shot("09-connection-error")
+    shot("20-connection-error")
+    demo.done("Move the stick from this PC to the Mini’s 2P port to use the new release.",
+              title="Stick updated")
+    shot("21-stick-updated")
     root.destroy()
