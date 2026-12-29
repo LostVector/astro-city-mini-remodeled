@@ -15,6 +15,7 @@ recompiled to native code, with render scales up to 6x, widescreen and smooth mo
   <a href="https://vf2-recomp.pages.dev/">Play</a> ·
   <a href="https://github.com/mr-finster/vf2-recomp/releases/latest">Download</a> ·
   <a href="https://youtu.be/cUXXvIGlZ2c">Trailer</a> ·
+  <a href="#astro-city-mini">Astro City Mini</a> ·
   <a href="#status">Status</a> ·
   <a href="#controls">Controls</a> ·
   <a href="https://github.com/mr-finster/vf2-recomp/issues">Report a bug</a>
@@ -33,6 +34,72 @@ recompiled to native code, with render scales up to 6x, widescreen and smooth mo
 > No game files are included: no ROMs and nothing made from them. You need your own dump of the game as MAME's
 > `vf2` set (`vf2.zip`, Version 2.1). It is read on your computer, and the game's program is recompiled there each
 > time it starts. An unofficial fan project, not made, approved or supported by SEGA, and not affiliated with it.
+
+## Astro City Mini
+
+This fork adds a new target: the **original SEGA Astro City Mini**, the small plug-in arcade cabinet. With it,
+Virtua Fighter 2 and Daytona USA run on the Mini itself, on its own screen, stick, buttons and speaker, with no PC
+attached. Download: [Astro City Mini Setup 0.1.0-alpha](https://github.com/LostVector/vf2-recomp/releases/tag/acm-setup-v0.1.0-alpha)
+(Windows, pre-release). Full instructions: the [owner guide](tools/acm/owner-setup/OWNER-GUIDE.md).
+
+<p align="center">
+  <img src="docs/acm/cabinet-framebuffer.png" alt="Virtua Fighter 2's attract mode, captured from the Astro City Mini's own screen" width="560">
+  <br><sub>Virtua Fighter 2 running on the Mini, captured from its screen</sub>
+</p>
+
+### What it does, simply put
+
+- **Two games join the Mini's menu.** Put the USB stick in the Mini's 2P port and turn it on: after a short
+  "Starting from USB..." message you get the usual menu, with Virtua Fighter 2 and Daytona USA added to the list.
+  Each has its own artwork, made from real gameplay. Pick one like any other game.
+- **Without the stick, nothing changes.** Turn the Mini on without the stick and the factory menu starts, exactly
+  as before. The new games and their saves live on the stick, not inside the Mini.
+- **A setup app does the hard part.** A Windows app walks you through it one page at a time, with Back and Next
+  buttons. It checks your files and tells you when to move the stick or plug in the cable. You don't need to know
+  Linux, flashing or command lines.
+- **It backs up your Mini first.** Before changing anything, Setup copies the Mini's built-in software to your PC
+  and checks the copy. **Restore factory** puts it back later, in one session.
+- **You bring your own games.** You supply your own MAME ROM files (`vf2.zip`, `daytona.zip`). Setup checks every
+  file inside them and builds the games on your PC. No game files come with the download.
+- **The games run at arcade speed.** The arcade ran at 57.52 frames a second, not 60, and the Mini's screen is
+  retimed to match. When the Mini can't finish a frame in time, it shows the previous picture once more instead of
+  slowing the game down, so the timing of your moves never changes. The processor runs a little faster while
+  Virtua Fighter 2 plays.
+- **The controls match the cabinet.** In Virtua Fighter 2, both rows of buttons are Guard, Punch, Kick from left to
+  right, like the arcade. In Daytona USA the stick steers and the buttons work the pedals and gears, eased like
+  the Saturn version so a digital stick can take corners smoothly. You pick a course and transmission and enter
+  your initials on the high-score table, as in the arcade.
+- **You can pause and save.** Press **Coin + Start** together for a pause menu: Continue, Save Game, Load Game,
+  Restart or Return to Menu. Saves go to the stick, and the Mini's own menu offers them as save slots.
+  **Coin + Z** and **Coin + C** change the volume.
+
+<p align="center">
+  <img src="docs/acm/vf2-cards.png" alt="Virtua Fighter 2 menu artwork: title, a fight and the player select" width="800">
+  <br>
+  <img src="docs/acm/daytona-cards.png" alt="Daytona USA menu artwork: title and two races" width="800">
+  <br><sub>The menu artwork Setup adds for each game, captured from the Mini's renderer</sub>
+</p>
+
+<p align="center">
+  <img src="docs/acm/setup-wizard.png" alt="Astro City Mini Setup: the file check, the connect page and the finished page" width="800">
+  <br><sub>Astro City Mini Setup: it checks your files, tells you when to plug in, and finishes with a backup on your PC</sub>
+</p>
+
+### What you need
+
+- An original Astro City Mini (not the Mini V or the Egret II Mini), its USB cable and a USB stick of 2 GB or more
+- A Windows 10 or 11 PC
+- The official [ACM-CFW kit](https://github.com/acm-cfw/acm-cfw.github.io/releases/tag/acm-alpha-v0.1)
+  (`acm-install_20221203.zip`), left zipped beside Setup
+- Your own MAME 0.289 `vf2` (Version 2.1) and `daytona` (Revision A) sets, plus `model1io.zip` if your Daytona set
+  lacks it
+
+> [!WARNING]
+> This is an alpha. It changes the Mini's built-in software. Keep the backup Setup makes. You use it at your own
+> risk.
+
+How it works on the inside: [tools/acm](tools/acm/README.md) (the Mini build) and
+[tools/acm/owner-setup](tools/acm/owner-setup/README.md) (Setup and the install steps).
 
 ## About
 
