@@ -106,6 +106,7 @@ class Setup:
         self.process = None
         self.owner_games = None
         self.transfer_started = False
+        self.connect_only = False
         self.polling = False
         self.root.title("Astro City Mini Setup")
         width, height = window_size(root)
@@ -424,12 +425,15 @@ class Setup:
 
     def arm(self):
         self.transfer_started = False
-        self.show(2, "Starting the connection", "Leave the stick in its current port until Setup shows the connection steps.")
+        self.show(2, "Starting the connection", "Keep the Mini unplugged from this PC until Setup says it is listening. Leave the stick in its current port.")
         self.progress()
 
         def transfer(notify):
             receipt = Path(tempfile.mkdtemp(prefix="fel-", dir=self.cache)) / "receipt.txt"
-            with subprocess.Popen(backend(["run-kit-arm.py", self.manifest, receipt, "--run", "--driver-consent"]),
+            args = ["run-kit-arm.py", self.manifest, receipt, "--run", "--driver-consent"]
+            if self.connect_only:
+                args.append("--connect-only")
+            with subprocess.Popen(backend(args),
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as child:
                 self.process = child
                 for line in child.stdout:
@@ -446,21 +450,27 @@ class Setup:
                 self.process = None
             if code:
                 raise ValueError(f"Connection receipt: {receipt}")
-        self.work(transfer, lambda _: self.installing(), self.fel_failed, self.fel_event)
+        def complete(_):
+            if self.connect_only:
+                self.done("The USB driver and A33 BootROM connection passed. Unplug the Mini's USB cable.",
+                          title="USB connection verified")
+            else:
+                self.installing()
+        self.work(transfer, complete, self.fel_failed, self.fel_event)
 
     def fel_event(self, event):
         if event == "driver-consent":
             approved = messagebox.askyesno(
                 "Install the USB driver",
                 "Install WinUSB for the Astro City Mini in FEL mode? "
-                "This is a one-time Windows change and needs administrator permission.",
+                "Keep the Mini unplugged. This one-time Windows change needs administrator permission.",
                 default="no")
             if self.process is not None and self.process.stdin is not None:
                 self.process.stdin.write("install\n" if approved else "decline\n")
                 self.process.stdin.flush()
         elif event == "driver-install":
             self.show(2, "Installing the USB driver",
-                      "Approve the Windows administrator prompt and leave the Mini connected.", locked=True)
+                      "Approve the Windows administrator prompt. Leave the Mini unplugged until Setup is listening.", locked=True)
             self.progress()
         elif event == "listening":
             self.show(2, "Connect the Mini", "")
@@ -734,10 +744,16 @@ class Setup:
         self.root.destroy()
 
 
-def main():
+def main(manifest=None, receipt_dir=None):
     root = aware_window()
     wizard = Setup(root)
-    wizard.welcome()
+    if manifest is None:
+        wizard.welcome()
+    else:
+        wizard.manifest = manifest
+        wizard.cache = receipt_dir
+        wizard.connect_only = True
+        wizard.arm()
     root.mainloop()
 
 
@@ -751,6 +767,8 @@ if __name__ == "__main__":
     elif sys.argv[1:2] == ["--derive-owner-splash"] and len(sys.argv) == 6:
         build_owner_splash(Path(sys.argv[2]), Path(sys.argv[3]), ROOT / "owner-assets",
                            Path(sys.argv[4]), Path(sys.argv[5]))
+    elif sys.argv[1:2] == ["--connect-only"] and len(sys.argv) == 4:
+        main(Path(sys.argv[2]).resolve(strict=True), Path(sys.argv[3]).resolve(strict=True))
     elif sys.argv[1:2] == ["--offline-demo"] and len(sys.argv) == 4:
         from wizard_demo import run
         run(Setup, backend, Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve(), aware_window)

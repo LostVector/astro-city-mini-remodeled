@@ -15,7 +15,7 @@ Windows SmartScreen may warn about the unsigned Setup executable. Verify the dow
 
 1. **Preflight.** Resolve any missing kit or ROM entries. Leave the ZIPs zipped beside Setup and select **Check again**.
 2. **Choose your USB stick.** Confirm its drive letter and model before Setup prepares it.
-3. **Connect the Mini.** When Setup is listening, move the stick from the PC to the Mini’s 2P port. With the Mini’s switch ON, connect its USB data cable to the PC. If it is already connected, reconnect it.
+3. **Connect the Mini.** Keep the Mini unplugged if Setup offers the one-time USB driver install. Approve the administrator prompt, then wait for Setup to say it is listening. When Setup is listening, move the stick from the PC to the Mini’s 2P port. With the Mini’s switch ON, connect its USB data cable to the PC. If it is already connected, reconnect it.
 4. **Install.** Keep both connected while the Mini shows progress. At **DONE - UNPLUG**, unplug the Mini’s cable, then move the stick from 2P back to the PC.
 5. **Factory backup.** Setup verifies the backup and saves it beside the executable. Keep a second copy of that folder.
 6. **Setup complete.** Move the stick to 2P and plug in the Mini’s cable to play. Start the Mini without the stick for the stock menu.
@@ -23,7 +23,7 @@ Windows SmartScreen may warn about the unsigned Setup executable. Verify the dow
 ## Troubleshooting and restore
 
 - If preflight reports the missing Daytona I/O ROM, add model1io.zip from the same romset and select **Check again**.
-- If the Mini never connects, confirm it is using a data-capable cable and follow **Reconnect**. If it still fails, keep the connection receipt. If Setup offers **Install the USB driver**, approve the one-time administrator prompt to continue. If binding fails, keep the connection receipt.
+- If the Mini never connects, confirm it is using a data-capable cable and follow **Reconnect**. If it still fails, keep the connection receipt. If Setup offers **Install the USB driver**, keep the Mini unplugged while Windows stages it. If binding fails, keep the connection receipt.
 - If Setup says **Unsupported factory firmware**, select **Open firmware fingerprint** and share only the generated text file. Keep your raw NAND backup, ROMs, and saves private.
 - If the Mini shows installation progress, keep its cable and stick connected until the job finishes.
 - To restore factory firmware, put the original installation stick at the PC, select **Restore factory**, and select your own verified factory backup. Follow the connection instructions. After completion, leave the stick at the PC and plug in the Mini to start the stock menu.
