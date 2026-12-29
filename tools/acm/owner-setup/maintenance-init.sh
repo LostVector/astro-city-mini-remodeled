@@ -42,6 +42,22 @@ maint=/boot/vf2/maint
 install=/boot/owner-setup/kit-production
 [ -d "$maint" ] && [ -d "$install" ] && [ -f "$maint/job" ] || halt_screen 17
 bb mount -o remount,rw,nodev,noexec,nosuid /dev/sda1 /boot || halt_screen 17
+if [ -f /center-owner-c-transition ]; then
+    # This pinned RAM delivery stages recovery files before selecting the job.
+    centered=$maint/owner-centered
+    [ ! -L "$centered" ] && bb mkdir -p "$centered" || halt_screen 18
+    for name in nandc.img before-nandc.img owner-c-transition; do
+        target=$centered/$name
+        bb cp "/center-$name" "$target.setup-new" &&
+            bb cmp "/center-$name" "$target.setup-new" &&
+            bb mv -f "$target.setup-new" "$target" || halt_screen 18
+    done
+    bb cp /center-allowed-pairs "$install/allowed-pairs.setup-new" &&
+        bb cmp /center-allowed-pairs "$install/allowed-pairs.setup-new" &&
+        bb mv -f "$install/allowed-pairs.setup-new" "$install/allowed-pairs" &&
+        bb sync || halt_screen 18
+    export ACM_MAINT_ACTION=owner-center-C
+fi
 ACM_INSTALL_BACKEND=cabinet ACM_INSTALL_APPROVED=1 \
     bb sh /maintenance-job.sh /dev "$maint" "$install"
 halt_screen "$?"

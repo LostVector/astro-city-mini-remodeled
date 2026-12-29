@@ -3,6 +3,7 @@ import hashlib
 import os
 from pathlib import Path
 import queue
+import re
 import runpy
 import subprocess
 import sys
@@ -14,7 +15,10 @@ from tkinter import messagebox, ttk
 from datetime import date
 import ctypes
 
+from owner_boot import prepare_boot
+from owner_games import prepare_games, stage_games
 from owner_payload import materialize
+from owner_splash import build as build_owner_splash
 from owner_workflow import (
     INSTALL, check_inputs, clear_completed_reinstall, copy_stage, eligible_sticks, find_stick,
     format_stick, installed_receipt, mark_factory_restored, prepare_reinstall, restored_receipt, set_job,
@@ -30,12 +34,13 @@ SETUP = Path(sys.executable if getattr(sys, "frozen", False) else __file__).reso
 def backend(argv):
     if getattr(sys, "frozen", False):
         return [sys.executable, "--worker", *map(str, argv)]
-    return [sys.executable, "-u", str(ROOT / argv[0]), *map(str, argv[1:])]
+    script_root = ROOT.parent if argv[0] == "generate-tgp.py" else ROOT
+    return [sys.executable, "-u", str(script_root / argv[0]), *map(str, argv[1:])]
 
 
 def worker_entry():
     script = sys.argv[2]
-    if script not in ("prepare-kit-ram-test.py", "run-kit-arm.py", "archive-maintenance-dump.py"):
+    if script not in ("prepare-kit-ram-test.py", "run-kit-arm.py", "archive-maintenance-dump.py", "generate-tgp.py"):
         raise SystemExit("Unknown setup worker.")
     sys.argv = [script, *sys.argv[3:]]
     runpy.run_path(str(ROOT / script), run_name="__main__")
@@ -100,8 +105,9 @@ class Setup:
         self.archive = None
         self.action = "owner-install"
         self.process = None
-        self.helper_pid = None
+        self.owner_games = None
         self.transfer_started = False
+        self.connect_only = False
         self.polling = False
         self.root.title("Astro City Mini Setup")
         width, height = window_size(root)
@@ -251,11 +257,14 @@ class Setup:
         self.rows, self.inputs = result
         ready = all(ok for ok, _ in self.rows.values())
         self.show(
-            0, "Set up your Astro City Mini",
+            0, "Set up your Astro City Mini", "",
+            self.prepare_owner_games if ready else None,
+        )
+        self.label(
             "For the Astro City Mini only (not the Mini V or Egret II Mini).\n"
             "A USB stick of 2 GB or more.\n"
             "MAME 0.289 ROMs: vf2.zip, daytona.zip (+ model1io.zip if needed).",
-            self.usb if ready else None,
+            (7, 7),
         )
         if not ready:
             self.label("Put these files in the same folder as AstroCityMiniSetup.exe:", (3, 0))
@@ -273,6 +282,27 @@ class Setup:
         for name, (ok, detail) in self.rows.items():
             self.label(f"{'✓' if ok else '✕'}  {name} · {detail}", (1, 2),
                        "Good.TLabel" if ok else "Bad.TLabel")
+
+    def prepare_owner_games(self):
+        self.owner_games = None
+        if not (self.directory / "owner-build").is_dir():
+            self.usb()
+            return
+        self.show(0, "Preparing VF2 and Daytona for your Mini",
+                  "This takes about a minute on most PCs.", back=self.welcome)
+        self.progress()
+
+        def build(_):
+            roms = {"vf2": self.inputs[1], "daytona": self.inputs[2]}
+            return prepare_games(self.directory, roms, self.cache / "owner-games",
+                                 lambda source, output: checked_worker(["generate-tgp.py", source, output]))
+
+        def ready(games):
+            self.owner_games = games
+            self.usb()
+
+        self.work(build, ready, lambda error: self.error(
+            "The game binaries could not be prepared", error, self.welcome, "Check again"))
 
     def usb(self):
         self.action = "owner-install"
@@ -367,7 +397,19 @@ class Setup:
             folder, inputs, manifest = self.make_inputs()
             stage = folder / "stage"
             stage.mkdir()
-            check_inputs(*self.inputs, inputs / INSTALL, stage)
+            owner_bundle = self.directory / "owner-build"
+            local_boot = owner_bundle.is_dir()
+            if local_boot:
+                if self.owner_games is None:
+                    raise ValueError("Prepare the game binaries before writing a stick.")
+                backups = sorted(self.directory.glob(BACKUP_PREFIX + "*"))
+                backup = next((path for path in backups if (path / "pc-verified").is_file()), None)
+                if backup is None:
+                    raise ValueError("The verified factory backup is needed to build the boot image.")
+                prepare_boot(backup, owner_bundle / "boot/batocera.template", stage / "boot/batocera")
+            check_inputs(*self.inputs, inputs / INSTALL, stage, local_boot=local_boot)
+            if local_boot:
+                stage_games(self.owner_games, stage / "vf2/runtime")
             current = find_stick(self.chosen)
             if update and not installed_receipt(stick_root(current)):
                 raise ValueError("The verified installation receipt is missing.")
@@ -396,31 +438,54 @@ class Setup:
 
     def arm(self):
         self.transfer_started = False
-        self.helper_pid = None
-        self.show(2, "Starting the connection", "Leave the stick in its current port until Setup shows the connection steps.")
+        self.show(2, "Starting the connection", "Keep the Mini unplugged from this PC until Setup says it is listening. Leave the stick in its current port.")
         self.progress()
 
         def transfer(notify):
             receipt = Path(tempfile.mkdtemp(prefix="fel-", dir=self.cache)) / "receipt.txt"
-            with subprocess.Popen(backend(["run-kit-arm.py", self.manifest, receipt, "--run"]),
-                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as child:
+            args = ["run-kit-arm.py", self.manifest, receipt, "--run", "--driver-consent"]
+            if self.connect_only:
+                args.append("--connect-only")
+            with subprocess.Popen(backend(args),
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as child:
                 self.process = child
                 for line in child.stdout:
                     if " LISTENING PID " in line:
-                        self.helper_pid = int(line.split(" LISTENING PID ", 1)[1].split(";")[0])
                         notify("listening")
+                    if " DRIVER CONSENT REQUIRED" in line:
+                        notify("driver-consent")
+                    if " DRIVER INSTALL START" in line:
+                        notify("driver-install")
                     if " TRANSFER START " in line:
                         self.transfer_started = True
                         notify("transfer")
                 code = child.wait()
                 self.process = None
-                self.helper_pid = None
             if code:
                 raise ValueError(f"Connection receipt: {receipt}")
-        self.work(transfer, lambda _: self.installing(), self.fel_failed, self.fel_event)
+        def complete(_):
+            if self.connect_only:
+                self.done("The USB driver and A33 BootROM connection passed. Unplug the Mini's USB cable.",
+                          title="USB connection verified")
+            else:
+                self.installing()
+        self.work(transfer, complete, self.fel_failed, self.fel_event)
 
     def fel_event(self, event):
-        if event == "listening":
+        if event == "driver-consent":
+            approved = messagebox.askyesno(
+                "Install the USB driver",
+                "Install WinUSB for the Astro City Mini in FEL mode? "
+                "Keep the Mini unplugged. This one-time Windows change needs administrator permission.",
+                default="no")
+            if self.process is not None and self.process.stdin is not None:
+                self.process.stdin.write("install\n" if approved else "decline\n")
+                self.process.stdin.flush()
+        elif event == "driver-install":
+            self.show(2, "Installing the USB driver",
+                      "Approve the Windows administrator prompt. Leave the Mini unplugged until Setup is listening.", locked=True)
+            self.progress()
+        elif event == "listening":
             self.show(2, "Connect the Mini", "")
             self.label("1. Move the stick from this PC to the Mini’s 2P port. "
                        "If it’s already there, leave it in place.", (10, 12))
@@ -482,6 +547,20 @@ class Setup:
     def receipt(self, volume, outcome):
         self.transfer_started = False
         if outcome != "exit=0":
+            if outcome == "exit=12" and self.action == "owner-install":
+                fingerprint = volume / "vf2/maint/firmware-fingerprint.txt"
+                if fingerprint.is_file() and fingerprint.stat().st_size <= 1024:
+                    rows = fingerprint.read_bytes().splitlines()
+                    pattern = rb"nand[a-g] [1-9][0-9]* [0-9a-f]{64}"
+                    if (len(rows) == 7 and all(re.fullmatch(pattern, row) for row in rows)
+                            and [row[4] for row in rows] == list(b"abcdefg")):
+                        report = Path(tempfile.mkdtemp(prefix="firmware-", dir=self.cache))
+                        (report / fingerprint.name).write_bytes(b"\n".join(rows) + b"\n")
+                        self.error("Unsupported factory firmware",
+                                   "Setup stopped before writing NAND. Send us the firmware fingerprint "
+                                   "to help identify this version. It contains only partition sizes and hashes.",
+                                   lambda: self.open_folder(report), "Open firmware fingerprint")
+                        return
             reason = ("The Mini’s boot partitions did not match a supported pair." if outcome == "exit=12"
                       else f"The Mini ended the job with code {outcome[5:]}.")
             self.error("The Mini stopped the job", reason + " Open the stick’s receipt folder.",
@@ -542,7 +621,20 @@ class Setup:
         def saved(_):
             progress.set(100)
             self.archive = path
-            self.done()
+            assets = ROOT / "owner-assets"
+            if not (assets / "bootstatus-owner").is_file():
+                self.done()
+                return
+            self.show(4, "Preparing the owner boot screen",
+                      "Setup is building the boot image from your verified backup.", locked=True)
+            self.progress()
+
+            def build(_):
+                return build_owner_splash(path, self.inputs[0], assets,
+                                          volume / INSTALL / "target/nandc.img", path / "owner-splash")
+
+            self.work(build, lambda _: self.done(), lambda error: self.error(
+                "The owner boot image could not be prepared", error, self.done, "Finish"))
         self.work(copy, saved, lambda error: self.error("Backup could not be verified",
                   error + "\nFree space in Setup’s folder or reconnect the stick, then retry.",
                   lambda: self.save_backup(volume), "Retry backup"))
@@ -656,20 +748,25 @@ class Setup:
     def cancel(self):
         if self.transfer_started or self.page in (3, 4) or (self.busy and self.page == 1):
             return
-        if self.process and self.process.poll() is None:
+        process = self.process
+        if process and process.poll() is None:
             if not messagebox.askyesno("Cancel setup?", "Stop listening for the Mini?", default="no"):
                 return
-            self.process.terminate()
-            if self.helper_pid:
-                subprocess.run(["taskkill.exe", "/PID", str(self.helper_pid)],
-                               capture_output=True)
+            subprocess.run(["taskkill.exe", "/PID", str(process.pid), "/T", "/F"],
+                           capture_output=True)
         self.root.destroy()
 
 
-def main():
+def main(manifest=None, receipt_dir=None):
     root = aware_window()
     wizard = Setup(root)
-    wizard.welcome()
+    if manifest is None:
+        wizard.welcome()
+    else:
+        wizard.manifest = manifest
+        wizard.cache = receipt_dir
+        wizard.connect_only = True
+        wizard.arm()
     root.mainloop()
 
 
@@ -678,6 +775,13 @@ if __name__ == "__main__":
         worker_entry()
     elif sys.argv[1:2] == ["--derive-inputs"] and len(sys.argv) == 4:
         materialize(Path(sys.argv[2]), ROOT / "owner-assets", Path(sys.argv[3]))
+    elif sys.argv[1:2] == ["--derive-owner-boot"] and len(sys.argv) == 5:
+        prepare_boot(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]))
+    elif sys.argv[1:2] == ["--derive-owner-splash"] and len(sys.argv) == 6:
+        build_owner_splash(Path(sys.argv[2]), Path(sys.argv[3]), ROOT / "owner-assets",
+                           Path(sys.argv[4]), Path(sys.argv[5]))
+    elif sys.argv[1:2] == ["--connect-only"] and len(sys.argv) == 4:
+        main(Path(sys.argv[2]).resolve(strict=True), Path(sys.argv[3]).resolve(strict=True))
     elif sys.argv[1:2] == ["--offline-demo"] and len(sys.argv) == 4:
         from wizard_demo import run
         run(Setup, backend, Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve(), aware_window)

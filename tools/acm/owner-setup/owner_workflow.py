@@ -8,6 +8,7 @@ import subprocess
 from tempfile import mkdtemp
 import zipfile
 
+from owner_boot import BOOT_SHA
 from setup_image import ROOT, normalize_roms, persistent_kernel, validate_kit
 from owner_payload import OWNER_C, OWNER_PAIRS, PREFIX_SHA
 
@@ -64,7 +65,7 @@ def format_stick(selected):
     return formatted
 
 
-def check_inputs(kit, vf2, daytona, release, target, stage):
+def check_inputs(kit, vf2, daytona, release, target, stage, *, local_boot=False):
     try:
         validate_kit(kit)
         persistent_kernel(kit)
@@ -80,11 +81,16 @@ def check_inputs(kit, vf2, daytona, release, target, stage):
             raise ValueError(f"The {name.upper()} ZIP failed validation. {error}") from error
     for name in ("boot", "vf2"):
         tree = release / name
+        if name == "boot" and local_boot and not tree.exists():
+            continue
         if not tree.is_dir() or tree.is_symlink() or any(p.is_symlink() for p in tree.rglob("*")):
             raise ValueError(f"The release folder is missing a valid {name} directory.")
-        shutil.copytree(tree, stage / name, dirs_exist_ok=True, ignore=shutil.ignore_patterns("savedata", "maint", "diag"))
-    if not (stage / "boot/batocera").is_file():
-        raise ValueError("The release folder is missing boot/batocera.")
+        ignore = ("savedata", "maint", "diag", "batocera") if local_boot and name == "boot" else (
+            "savedata", "maint", "diag")
+        shutil.copytree(tree, stage / name, dirs_exist_ok=True, ignore=shutil.ignore_patterns(*ignore))
+    boot = stage / "boot/batocera"
+    if not boot.is_file() or (local_boot and digest(boot) != BOOT_SHA):
+        raise ValueError("boot/batocera is missing or failed verification.")
     for name, expected in TARGETS.items():
         file = target / name
         if not file.is_file() or digest(file) != expected:
@@ -156,6 +162,10 @@ def prepare_reinstall(volume):
     receipts = (
         "owner-install.log", "owner-restore.log", "owner-restore.journal",
         "owner-restore-C.log", "owner-restore-B.log", "pc-verified",
+        "owner-splash", "owner-update-C.log", "owner-update-C.journal",
+        "owner-rollback-C.log", "owner-rollback-C.journal",
+        "owner-centered", "owner-center-C.log", "owner-center-C.journal",
+        "firmware-fingerprint.txt", "firmware-fingerprint.txt.setup-new",
     )
     if journal.exists() or any((maint / name).exists() for name in receipts):
         # Preserve the old backup and receipts in a separate on-stick folder.

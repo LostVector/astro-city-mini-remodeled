@@ -7,12 +7,12 @@ This file is the single source of truth for what the user has accepted on the st
 These are the SHA-256 hashes of every runtime and boot file on the user's stick, `vf2/runtime/` and `boot/`. Every file in a new release must either match this list or appear in the checklist's change table.
 
 ```
-61f010f0be099d4b18e3aa07d32dbe3c162b7ebc4a06b7e46247a70f786b5307  boot/batocera
+3b34b544ba1695aa69c47b84974788583e72f177759680c31d5b81bec2c1c5ec  boot/batocera
 eb3d9f5643a947d48dbb118895e21ae9731cd0aed29bfa72f23f7216102279f4  vf2/runtime/asound.conf
 0f313cc39f3f22d0ad8bf81079d6541d266ba1c9994c05adbe8f7c7c69c74d70  vf2/runtime/atlas-bank.txt
 52ed4682304b4ccedbecbe2fcbe93e61691f450dc8f8dd538debdde3b481a62d  vf2/runtime/bw-watch
-685f54d87cbad5ca0b7cd57c4125de641501542a6207fbf12405e69b217c7c1c  vf2/runtime/clock-watch
-584965f52bebf3a42169e0da9a41ce546e798d0d962976da91c98df6eaefa317  vf2/runtime/compose-icon
+8d0aad85fec6b6247bc998dde8185cff969e819f2c0c0fa4e524fcf289b5f5e8  vf2/runtime/clock-watch
+fde42d5e851dc8a471e91930e7b4f9824da6cda6a7b17cb7eff5556be478fa72  vf2/runtime/compose-icon
 79e2cadeb78673f07b3620cb0cac76da1d7a502336324d340d498bc87bc23c16  vf2/runtime/daytona.env
 78e287336ba033561c43d16148130681b686c8cf7bba245eba1176955a8663f5  vf2/runtime/daytona-acm
 4efc5f0d88d7ef43852a6afcd52c9e3a97243353c9ebbcb41de8a571404bc0f8  vf2/runtime/daytona-lcd-pace.so
@@ -40,7 +40,7 @@ de1cde9dcdc341f25a9dba51f2f445a744255f4455c3c749ed10f5faafd58554  vf2/runtime/ov
 a3bd68ccbbd76155b0c49c24bafe3cc53a285fa06e4a4d26cdfe63fd368537a7  vf2/runtime/vf2-supervisor
 ```
 
-NAND (production pair): B `b5700e29`, C `6884253b`. Factory: B `0ea0a7b9`, C `17384579`.
+NAND B is `b5700e29`. C uses the [owner-stock-splash-v2 recipe](owner-setup/owner_splash.py). This unit's owner-built C is `3b55636474b5996ab117f3bedd8b6797a504eb37a8339bb5bbf21233adb3f91e`. Its factory B and C are `0ea0a7b9` and `17384579` respectively.
 
 ## 2. Pinned behavior and flags
 
@@ -89,8 +89,13 @@ These are measured from the stick, launched from the stock menu with the shipped
 8. **Clean stick:** no trial, bench or capture files are left behind after the change.
 9. **Update this file** when the user accepts the result.
 
+[Owner-local splash C checklist](OWNER-SPLASH-C-CHECKLIST.md)
+
 ## Changelog
 
 - 2026-12-28: file created from the user's stick after the Daytona 57.52 Hz pacing + initials install (daytona-acm `78e28733`, run-overlay-game `00248e38`, daytona-lcd-pace.so `4efc5f0d`).
 - 2026-12-28: restored the user's 40 local menu-art PNGs (`vf2/stock/images/...`) from the PC archive `local-menu-art`. All 40 hashes were verified on the stick, and the placeholder copies were archived. Art stays local-only, so it is not in the release package or git. The runtime manifest is unchanged.
 - 2026-12-28: removed `export DAYTONA_ADAPTIVE_DRAW=1` from daytona.env (`1edc8bba` → `79e2cade`), with the user's go. Checklist: only that file changed. Flag diff = that one line. Binary/launcher unchanged (`78e28733`/`00248e38`). From source (daytona-mini-trial 25ec4a7, acm_main.cpp ~2205-2222/2725), adaptive_draw only gates the predictive skip; the backlog deadline skip comes from `DAYTONA_FIXED_PACING`, and `input.poll` runs every tick, so the controls path is untouched. The launcher never sets ADAPTIVE. Presented frames and audio underruns are unmeasured live; the user accepted shipping before measuring. Rollback: the previous daytona.env is saved under `build/daytona/release-adaptive-off/before/`.
+- 2026-12-28: approved the boot squashfs pin `8376c767`. The immediate predecessor was `61f010f0`, derived from the historical R315 archive `0fffca16`. One entry changed. `/opt/vf2/vf2-acm` is a symlink to `/boot/vf2/runtime/vf2-acm`. Setup can reproduce the new squashfs using BusyBox from the owner's NANDD backup. The PC verified all 31 pins after writing the stick. The previous boot file is archived on the PC.
+- 2026-12-28: accepted owner splash recipe `owner-stock-splash-v2` and this unit's C `3b556364`, replacing `6761c877`. The owner confirmed the factory logo is centered on the cabinet. The factory raster is unshifted, and the status text and bar center at logical x=400. The PC archived the Setup journal and verified both new C readbacks, unchanged B and the successful commit.
+- 2026-12-28: approved source-built helper payload. Boot changes from `8376c767` to `3b34b544`, runtime compose-icon from `584965f5` to `fde42d5e`, and runtime clock-watch from `685f54d8` to `8d0aad85`. The source-built squashfs evlog exactly matches `a54adab2`; the squashfs repack changes only the compose-icon member. Eight menu PNGs, five clock-watch fixtures, and both evlog modes passed. Cabinet PASS: the owner confirmed the menu icons look correct and both VF2 and Daytona start. The PC verified all 31 pins after the update. Gameplay, audio, and thermal behavior were outside this smoke test. Game and launcher flags did not change. The atlas bank stays at `0f313cc3`.

@@ -8,14 +8,12 @@
 #define PANEL_H 480
 #define FB_W    480
 #define FB_H    800
-#define EARLY_VISIBLE_COLS 720
 
 typedef unsigned int u32;
 #include "drv_display.h"
 static unsigned char *fb;
 static unsigned fb_len, fb_stride, pixel_bytes = 4;
 static int fb_xoff, fb_yoff, swap_rb, orientation = 1;
-static int status_x_offset;
 static u32 canvas[STRIP_H][STRIP_W];
 static u32 clean_snapshot[STRIP_H][STRIP_W];
 static int has_clean_snapshot;
@@ -153,7 +151,12 @@ static void draw_mask(const struct mask *mask, u32 fg)
     }
 }
 
-enum { BAR_WIDTH = 120, BAR_LEFT = (PANEL_W - BAR_WIDTH) / 2, WAIT_GOAL = 60, DISK_GOAL = 114 };
+#ifdef BOOTSTATUS_OWNER
+enum { BAR_WIDTH = 88, WAIT_GOAL = 44, DISK_GOAL = 84 };
+#else
+enum { BAR_WIDTH = 120, WAIT_GOAL = 60, DISK_GOAL = 114 };
+#endif
+enum { BAR_LEFT = (PANEL_W - BAR_WIDTH) / 2 };
 
 struct progress {
     int fill, anchor_fill, start, deadline, goal;
@@ -190,11 +193,18 @@ static int advance_progress(struct progress *p, const char *phase,
 
 static void bar(int end, unsigned alpha)
 {
+#ifdef BOOTSTATUS_OWNER
+    u32 color = alpha == 255 ? 0xd8dde3 : 0x545a63;
+    for (int y = 429; y <= 430; ++y)
+        for (int x = BAR_LEFT; x < end; ++x)
+            blend_pixel(x, y, color, 255);
+#else
     for (int y = 436; y <= 439; ++y) {
         int inset = y == 436 || y == 439;
         for (int x = BAR_LEFT + inset; x <= end - inset; ++x)
             blend_pixel(x, y, 0xffffff, alpha);
     }
+#endif
 }
 
 static void draw_test_halt(void)
@@ -286,7 +296,7 @@ struct maint_piece {
 #include <maint-data.h>
 
 static int maintenance_minutes, maintenance_active;
-static int maintenance_center = PANEL_W / 2;
+static const int maintenance_center = PANEL_W / 2;
 enum { MAINT_LABEL_BASELINE = 402, MAINT_DETAIL_BASELINE = 434, MAINT_BAR_TOP = 446 };
 
 static void maintenance_bar(int fill, unsigned alpha)
@@ -414,12 +424,14 @@ static void draw(const char *phase, int fill)
     draw_mask(shadow, 0x131124);
     draw_mask(fg, 0xffffff);
     if (fill >= 0) {
+#ifndef BOOTSTATUS_OWNER
         draw_mask(&bar_shadow, 0x131124);
+#endif
         bar(BAR_LEFT + BAR_WIDTH, 66);
         if (fill > 0) bar(BAR_LEFT + fill, 255);
     }
     /* Move the entire strip in the early layout so wide masks keep their edges. */
-    copy_strip(status_x_offset);
+    copy_strip(0);
 }
 
 #ifdef BOOTSTATUS_HOST_TEST
@@ -438,10 +450,6 @@ int main(int argc, char **argv)
     }
 #endif
     int early = !s_eq(argv[5], "native");
-    if (early) status_x_offset = (EARLY_VISIBLE_COLS - PANEL_W) / 2;
-#ifdef BOOTSTATUS_MAINT
-    if (early) maintenance_center = EARLY_VISIBLE_COLS / 2;
-#endif
     fb = fixture;
     fb_len = early ? sizeof fixture : 804 * 486 * 4;
     fb_stride = early ? 1280 * 4 : 486 * 4;
@@ -814,10 +822,6 @@ static int fb_open(int flip)
 
     landscape = var.xres == PANEL_W;
     orientation = (landscape ? 0 : 1) + (flip ? 2 : 0);
-    if (early) status_x_offset = (EARLY_VISIBLE_COLS - PANEL_W) / 2;
-#ifdef BOOTSTATUS_MAINT
-    if (early) maintenance_center = EARLY_VISIBLE_COLS / 2;
-#endif
     pixel_bytes = var.bits_per_pixel / 8u;
     fb_xoff = (int)var.xoffset;
     fb_w = (int)var.xres;

@@ -2,7 +2,7 @@
 import base64
 import os
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import subprocess
 import sys
 import tkinter as tk
@@ -83,6 +83,21 @@ def run(setup, backend, manifest, output, create_window):
     )}, None))
     shot("01-preflight")
     assert not demo.scrollbar.winfo_ismapped(), "Passing preflight scrolls"
+    original_directory = demo.directory
+    demo.directory = output / "mock-owner-setup"
+    (demo.directory / "owner-build").mkdir(parents=True)
+    demo.inputs = (manifest, Path("vf2.zip"), Path("daytona.zip"))
+    pending = []
+    build_result = {"vf2": Path("verified-vf2"), "daytona": Path("verified-daytona")}
+    with patch.object(demo, "work", side_effect=lambda *args: pending.append(args)):
+        demo.next.invoke()
+        shot("01b-owner-build")
+    build, ready, _ = pending.pop()
+    with patch.object(wizard_module, "prepare_games", return_value=build_result) as mocked:
+        ready(build(None))
+    assert demo.owner_games == build_result
+    assert mocked.call_args.args[1] == {"vf2": Path("vf2.zip"), "daytona": Path("daytona.zip")}
+    demo.directory = original_directory
     demo.usb()
     assert demo.selected_stick() == mock_stick
     shot("02-usb-stick")
@@ -96,6 +111,13 @@ def run(setup, backend, manifest, output, create_window):
     demo.show(2, "Starting the connection", "Leave the stick in its current port until Setup shows the connection steps.")
     demo.progress()
     shot("04-install-starting")
+    with patch.object(demo, "process", Mock()) as worker, patch.object(
+            wizard_module.messagebox, "askyesno", return_value=True):
+        demo.fel_event("driver-consent")
+    worker.stdin.write.assert_called_once_with("install\n")
+    worker.stdin.flush.assert_called_once_with()
+    demo.fel_event("driver-install")
+    shot("04b-driver-prestage")
     demo.fel_event("listening")
     shot("05-install-connect")
     demo.fel_event("transfer")
@@ -179,5 +201,12 @@ def run(setup, backend, manifest, output, create_window):
         ("Backup space", True, "The backup will be saved beside Setup."),
     )}, None))
     shot("24-missing-kit")
+    actions = next(frame for frame in demo.body.winfo_children()
+                   if any(isinstance(child, wizard_module.ttk.Button) for child in frame.winfo_children()))
+    downloads = [button for button in actions.winfo_children() if button.cget("text") == "Open download page"]
+    assert len(downloads) == 1
+    with patch.object(wizard_module.webbrowser, "open") as opened:
+        downloads[0].invoke()
+    opened.assert_called_once_with(wizard_module.KIT_RELEASE_URL)
     assert not demo.scrollbar.winfo_ismapped(), "Missing-kit preflight scrolls"
     root.destroy()

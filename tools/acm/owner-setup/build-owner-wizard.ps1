@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$Output,
-    [Parameter(Mandatory)][string]$ArmAssets
+    [Parameter(Mandatory)][string]$ArmAssets,
+    [Parameter(Mandatory)][string]$DriverAssets
 )
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -21,6 +22,9 @@ foreach ($name in @('busybox', 'bootstatus-production', 'bootstatus-maintenance'
     $data += @('--add-data', "$assets/$name;owner-assets")
 }
 $data += @('--add-data', "$root/../release/r1b/init-release;owner-assets")
+if (Test-Path -LiteralPath "$assets/bootstatus-owner") {
+    $data += @('--add-data', "$assets/bootstatus-owner;owner-assets")
+}
 $sources = @{
     'busybox_1.35.0.orig.tar.bz2' = 'faeeb244c35a348a334f4a59e44626ee870fb07b6884d68c10ae8bc19f83a694'
     'busybox_1.35.0-4+deb12u1.debian.tar.xz' = '1cacbe095ef4880ea7879933c8e3c5075d1527cd6fbcb626a9b41e5daefd1a46'
@@ -34,7 +38,24 @@ foreach ($name in ($sources.Keys | Sort-Object)) {
     }
     $data += @('--add-data', "$file;licenses/busybox-source")
 }
-$data += @('--add-data', "$root/Inter-OFL.txt;licenses")
+$data += @('--add-data', "$root/Inter-OFL.txt;licenses", '--add-data', "$root/../generate-tgp.py;.")
+$driver = (Resolve-Path -LiteralPath $DriverAssets).Path
+$driverPins = @{
+    'wdi-simple.exe' = '7d129f9efefc97e3d703ade9c34885a7aa878c3c5833da7094f77042cfea62d5'
+    'libwdi-v1.5.1.tar.gz' = 'f6aa3b2af7fe35c81be713072058c9c0b5601e275b9d415a05962faacd35c21f'
+}
+foreach ($name in $driverPins.Keys) {
+    if ((Get-FileHash -LiteralPath "$driver/$name").Hash -ne $driverPins[$name]) {
+        throw "Driver source or binary failed verification: $name"
+    }
+}
+$data += @('--add-data', "$driver/wdi-simple.exe;driver")
+foreach ($name in @('libwdi-v1.5.1.tar.gz', 'COPYING', 'COPYING-LGPL')) {
+    $data += @('--add-data', "$driver/$name;licenses/libwdi")
+}
+foreach ($name in @('libwdi-inbox-winusb.patch', 'build-libwdi.sh')) {
+    $data += @('--add-data', "$root/$name;licenses/libwdi")
+}
 $env:PYTHONHASHSEED = '0'
 $env:SOURCE_DATE_EPOCH = '1798358400'
 $options = @('--noconfirm', '--onedir', '--name', 'AstroCityMiniSetup',
