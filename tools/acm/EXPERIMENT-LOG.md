@@ -402,3 +402,9 @@ The 209170 ms entry is uptime, not an elapsed write interval. The cabinet BusyBo
 - **Install and verification:** Setup rebuilt VF2 `8ae35a3c` and Daytona `78e28733` and reused the same stick automatically. The second Setup FEL session committed enhanced B `b5700e29` and centered C `3b556364` after readback verification. All 39 stick runtime, boot and gameplay screenshot pins matched. Both save directories were preserved. The source stick held no save files in those directories.
 - **Normal boot:** PASS on the owner's report after booting with the stick in 2P. The owner reported the run complete, including the centered splash and enhanced menu.
 - **Evidence:** `build/daytona/public-release-readiness/first-backup-qualification/experiment-20261229.md` and the dated FEL, cabinet and PC receipts in the same directory.
+
+## 2026-12-29 ? Astro City Mini Setup 0.1.0-alpha published
+
+- Published the [acm-setup-v0.1.0-alpha pre-release](https://github.com/LostVector/vf2-recomp/releases/tag/acm-setup-v0.1.0-alpha) from clean detached source at `6587eb0`.
+- Verified the three published asset digests. The Setup ZIP is `040318bb7d01bbf4c68f153b7769e3d7a4731e12a940772c4b96ac1ae1d19923`, the corresponding-source ZIP is `fc203d30856124c692a1119e5365056d73de45eff2f2f03221309efb38ec8ebc`, and SHA256SUMS is `6e30e932236e5aa21c9f59a8422c16013a06419d9ef95460d47b24008c92bcdf`.
+- The fresh-extract no-backup mock passed 34 screens. A fresh clone reproduced both game pins, and the reconstructed boot matched its pin. The final scans and section 4 checklist are under `build/daytona/public-release-readiness/alpha-6587eb0-gates`.
