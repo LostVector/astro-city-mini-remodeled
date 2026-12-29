@@ -87,6 +87,7 @@ def emit_maintenance(font, path):
         "verify_c": "Verifying NAND C",
         "write_b": "Writing NAND B",
         "verify_b": "Verifying NAND B",
+        "backup_done": "Backup done - unplug",
         "done": "Done – unplug",
         "failed": "Failed – code ",
         "unplug": "Unplug",

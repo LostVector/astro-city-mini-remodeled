@@ -68,6 +68,7 @@ adapter_backup() {
 
 adapter_write() {
     local name=$1 source=$2 path
+    [ "${ACM_INSTALL_READONLY:-0}" != 1 ] || return 1
     case "$name" in nandb|nandc) ;; *) return 1 ;; esac
     path=$(adapter_path "$name") || return 1
     adapter_check "$path" && [ -f "$source" ] && [ ! -L "$source" ] &&

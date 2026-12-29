@@ -7,7 +7,11 @@ halt_screen() {
     bb sync
     if [ -n "${mounted:-}" ] && ! bb umount /boot; then set -- 18; fi
     if [ "$1" -eq 0 ]; then
-        printf 'maint-done 120\n' >"$state"
+        if [ "${started_job:-}" = owner-backup ]; then
+            printf 'maint-backup-done 120\n' >"$state"
+        else
+            printf 'maint-done 120\n' >"$state"
+        fi
     else
         fill=0
         read -r _ fill <"$state" || fill=0
@@ -58,6 +62,7 @@ if [ -f /center-owner-c-transition ]; then
         bb sync || halt_screen 18
     export ACM_MAINT_ACTION=owner-center-C
 fi
+started_job=$(bb cat "$maint/job")
 ACM_INSTALL_BACKEND=cabinet ACM_INSTALL_APPROVED=1 \
     bb sh /maintenance-job.sh /dev "$maint" "$install"
 halt_screen "$?"

@@ -76,6 +76,9 @@ def run(setup, backend, manifest, output, create_window):
         hwnd = int(root.wm_frame(), 16)
         capture(hwnd, output / f"{name}.png")
 
+    original_directory = demo.directory
+    demo.directory = output / "mock-owner-setup"
+    (demo.directory / "owner-build").mkdir(parents=True)
     demo.preflight_result(({key: (True, detail) for key, detail in (
         ("ACM-CFW kit", "Owner kit ZIP"), ("Virtua Fighter 2 (vf2.zip, Version 2.1) · MAME 0.289", "36 files verified. 0.287+ if files match."),
         ("Daytona USA (daytona.zip, Revision A) · MAME 0.289", "35 files verified. 0.287+ if files match."), ("Setup files", "Included"),
@@ -83,34 +86,108 @@ def run(setup, backend, manifest, output, create_window):
     )}, None))
     shot("01-preflight")
     assert not demo.scrollbar.winfo_ismapped(), "Passing preflight scrolls"
-    original_directory = demo.directory
-    demo.directory = output / "mock-owner-setup"
-    (demo.directory / "owner-build").mkdir(parents=True)
     demo.inputs = (manifest, Path("vf2.zip"), Path("daytona.zip"))
     pending = []
     build_result = {"vf2": Path("verified-vf2"), "daytona": Path("verified-daytona")}
+    volume = output / "mock-stick"
+    receipts = volume / "vf2/maint"
+    receipts.mkdir(parents=True)
+
     with patch.object(demo, "work", side_effect=lambda *args: pending.append(args)):
         demo.next.invoke()
-        shot("01b-owner-build")
-    build, ready, _ = pending.pop()
-    with patch.object(wizard_module, "prepare_games", return_value=build_result) as mocked:
-        ready(build(None))
-    assert demo.owner_games == build_result
-    assert mocked.call_args.args[1] == {"vf2": Path("vf2.zip"), "daytona": Path("daytona.zip")}
-    demo.directory = original_directory
-    demo.usb()
-    assert demo.selected_stick() == mock_stick
-    shot("02-usb-stick")
-    demo.show(1, "Preparing your stick",
-              "Keep the stick connected while Setup writes and verifies the release.", locked=True)
-    demo.progress(tk.IntVar(value=40))
-    shot("03-preparing")
+        shot("01a-looking-for-backup")
+        check, ready, _ = pending.pop()
+        assert check(None) is None
+        ready(None)
+        assert demo.action == "owner-backup"
+        assert demo.steps["text"].startswith("STEP 2 OF 7")
+        shot("02-select-backup-stick")
+        with patch.object(wizard_module, "stick_root", return_value=Path("R:/")), patch.object(
+                wizard_module, "installed_receipt", return_value=False), patch.object(
+                wizard_module, "restored_receipt", return_value=True), patch.object(
+                wizard_module.messagebox, "askyesno", return_value=True):
+            demo.next.invoke()
+        shot("02b-prepare-backup-stick")
+        prepare, ready, _ = pending.pop()
+        with patch.object(demo, "make_inputs", return_value=(output, output, manifest)), patch.object(
+                wizard_module, "find_stick", return_value=mock_stick), patch.object(
+                wizard_module, "stick_root", return_value=volume), patch.object(
+                wizard_module, "restored_receipt", return_value=True), patch.object(
+                wizard_module, "format_stick", return_value=mock_stick) as formatter:
+            ready(prepare(None))
+        formatter.assert_called_once_with(mock_stick)
+        assert (receipts / "job").read_text() == "owner-backup"
+        shot("02c-backup-listener-start")
+        pending.pop()  # The standalone FEL mock below tests the shared connection worker.
+        demo.fel_event("listening")
+        shot("02d-backup-connect")
+        demo.fel_event("transfer")
+        shot("02e-backup-fel")
+        demo.installing()
+        assert demo.steps["text"].startswith("STEP 2 OF 7")
+        shot("02f-backup-on-mini")
+        demo.receipt(volume, "exit=0")
+        shot("02g-backup-returned")
+        copy, ready, _ = pending.pop()
+        with patch.object(wizard_module, "checked_worker") as imported:
+            ready(copy(None))
+        assert imported.call_args.args[0][1] == volume / wizard_module.BACKUP_JOB / "backup"
+        assert demo.factory_backup == demo.archive and demo.backup_stick == mock_stick["Identity"]
+        shot("03-owner-build")
+        build, ready, _ = pending.pop()
+        with patch.object(wizard_module, "prepare_games", return_value=build_result) as mocked:
+            ready(build(None))
+        assert demo.owner_games == build_result
+        assert mocked.call_args.args[1] == {"vf2": Path("vf2.zip"), "daytona": Path("daytona.zip")}
+        assert mocked.call_args.kwargs["archive"] == demo.archive
+        assert demo.chosen == mock_stick["Identity"]
+        shot("03c-prepare-install")
+        prepare, ready, _ = pending.pop()
+        sums = volume / wizard_module.BACKUP_JOB / "backup/SHA256SUMS"
+        sums.parent.mkdir(parents=True, exist_ok=True)
+        demo.archive.mkdir(parents=True, exist_ok=True)
+        sums.write_bytes(b"mock manifest")
+        (demo.archive / "SHA256SUMS").write_bytes(sums.read_bytes())
+        install_job = output / "mock-install-job"
+        install_job.mkdir()
+
+        def check_inputs(*_args, **_kwargs):
+            target = install_job / "stage" / wizard_module.INSTALL / "target"
+            target.mkdir(parents=True)
+            (target / "nandc.img").write_bytes(b"base")
+
+        def owner_splash(*args):
+            target = args[-1]
+            target.mkdir()
+            (target / "nandc.img").write_bytes(b"centered")
+            return {"nandc": wizard_module.OWNER_CENTER_C}
+
+        with patch.object(demo, "make_inputs", return_value=(install_job, install_job, manifest)), patch.object(
+                wizard_module, "prepare_boot") as boot, patch.object(
+                wizard_module, "check_inputs", side_effect=check_inputs), patch.object(
+                wizard_module, "stage_games") as games, patch.object(
+                wizard_module, "install_menu_art") as art, patch.object(
+                wizard_module, "build_owner_splash", side_effect=owner_splash), patch.object(
+                wizard_module, "stage_verified_backup") as backup, patch.object(
+                wizard_module, "find_stick", return_value=mock_stick), patch.object(
+                wizard_module, "stick_root", return_value=volume), patch.object(
+                wizard_module, "installed_receipt", return_value=False), patch.object(
+                wizard_module, "restored_receipt", return_value=False), patch.object(
+                wizard_module, "format_stick") as formatter, patch.object(
+                wizard_module, "copy_stage") as staged:
+            ready(prepare(None))
+        boot.assert_called_once()
+        games.assert_called_once()
+        art.assert_called_once()
+        backup.assert_called_once_with(demo.factory_backup, install_job / "stage")
+        staged.assert_called_once_with(install_job / "stage", volume, False, reinstall=False)
+        formatter.assert_not_called()
+        pending.pop()
+        shot("04-install-starting")
+
     result = subprocess.run(backend(["run-kit-arm.py", manifest, output / "mock-fel.txt", "--mock"]),
                             capture_output=True, text=True, check=True)
     assert "LISTENING (mock)" in result.stdout and "PASS six mock RAM-transfer commands" in result.stdout
-    demo.show(2, "Starting the connection", "Leave the stick in its current port until Setup shows the connection steps.")
-    demo.progress()
-    shot("04-install-starting")
     with patch.object(demo, "process", Mock()) as worker, patch.object(
             wizard_module.messagebox, "askyesno", return_value=True):
         demo.fel_event("driver-consent")
@@ -124,26 +201,19 @@ def run(setup, backend, manifest, output, create_window):
     shot("06-install-transfer")
     demo.installing()
     shot("07-installing")
-    demo.archive = demo.directory / "Astro City Mini backup 2026-12-27"
-    demo.show(4, "Saving your factory backup",
-              f"Setup is copying and verifying all seven NAND images.\n\nSaving beside Setup in: {demo.archive.name}",
-              locked=True)
-    demo.progress(tk.IntVar(value=56))
-    shot("08-backup")
-    with patch.object(demo, "work", side_effect=lambda *args: pending.append(args)):
-        demo.add_menu_art(demo.archive, demo.done)
-        shot("08b-menu-art")
-    generate, ready, _ = pending.pop()
-    volume = output / "mock-stick"
-    with patch.object(wizard_module, "find_stick", return_value=mock_stick), patch.object(
-            wizard_module, "stick_root", return_value=volume), patch.object(
-            wizard_module, "install_menu_art") as install:
-        ready(generate(None))
-    install.assert_called_once_with(demo.archive, volume / "vf2/stock/images")
+    journal = volume / wizard_module.INSTALL / "journal"
+    journal.write_text("committed\n")
+    with patch.object(wizard_module, "installed_receipt", return_value=True), patch.object(
+            wizard_module, "clear_completed_reinstall"), patch.object(
+            demo, "work", side_effect=lambda *args: pending.append(args)):
+        demo.receipt(volume, "exit=0")
+        assert demo.steps["text"].startswith("STEP 6 OF 7")
+        shot("08-verify-install")
+        verify, ready, _ = pending.pop()
+        ready(verify(None))
+    assert demo.steps["text"].startswith("STEP 7 OF 7")
     shot("09-install-done")
-    volume = output / "mock-stick"
-    receipts = volume / "vf2/maint"
-    receipts.mkdir(parents=True)
+    demo.directory = original_directory
     demo.work = lambda *_: None
     demo.restore()
     shot("10a-restore-search")

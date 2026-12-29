@@ -20,6 +20,7 @@ TARGETS = {
 }
 JOB = Path("vf2/maint/job")
 INSTALL = Path("owner-setup/kit-production")
+BACKUP_JOB = INSTALL / "factory-backup-session"
 POWERSHELL = ["powershell.exe", "-NoProfile", "-NonInteractive"]
 
 
@@ -98,6 +99,25 @@ def check_inputs(kit, vf2, daytona, release, target, stage, *, local_boot=False)
         destination = stage / INSTALL / name
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(file, destination)
+
+
+def stage_backup_session(volume):
+    if (volume / BACKUP_JOB).exists() or (volume / JOB.parent / "owner-backup.log").exists():
+        raise ValueError("This stick has an earlier backup session. Keep it for recovery.")
+    (volume / INSTALL).mkdir(parents=True, exist_ok=True)
+    set_job(volume, "owner-backup")
+
+
+def stage_verified_backup(archive, stage):
+    from owner_splash import verify_backup
+
+    verify_backup(archive)
+    target = stage / INSTALL / "backup"
+    target.mkdir(parents=True)
+    names = ("SHA256SUMS", "pc-verified", *(f"nand{part}.img" for part in "abcdefg"))
+    for name in names:
+        shutil.copyfile(archive / name, target / name)
+    verify_backup(target)
 
 
 def receipt_ends(path, expected):

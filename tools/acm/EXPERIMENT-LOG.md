@@ -393,3 +393,12 @@ The 209170 ms entry is uptime, not an elapsed write interval. The cabinet BusyBo
 - **Installed:** `boot/batocera` `3b34b544`, `vf2/runtime/compose-icon` `fde42d5e`, and `vf2/runtime/clock-watch` `8d0aad85`. The squashfs evlog rebuild matched its prior bytes. All 31 accepted pins passed PC readback before the boot.
 - **Cabinet result:** With the Setup stick in 2P, the owner confirmed that the menu icons look correct and both VF2 and Daytona start.
 - **Scope:** This was a menu and launch smoke test. It did not measure gameplay, audio, or temperatures. See [the release qualification](owner-setup/RELEASE-QUALIFICATION.md) for the offline comparisons.
+
+## 2026-12-29 · First-owner Setup cabinet qualification
+
+- **Build:** Frozen Windows Setup from `4b9d683`, EXE SHA-256 `1961b20b6ee9ac846c5713af61b61d4988066fa2f77474bb346c430484755e59`. RAM maintenance image `8ad42026`. The fresh folder used the official ACM-CFW ZIP and the owner's two game archives. Daytona supplied the pinned Model 1 I/O file.
+- **Restore:** Verified a full 128-file copy of the original stick on the PC before writing. The pinned FEL path ran one `owner-restore` job and recorded two matching readbacks each for factory B `0ea0a7b9` and C `17384579`.
+- **First-owner Setup:** The separate `owner-backup` session exited successfully. All seven images on the PC matched the live read-only backup manifest. The historical Dec 28 archive matched four partitions, including B and C. D, E and G differed in six, five and one 4 KiB blocks respectively. The strict historical archive equality gate remains open.
+- **Install and verification:** Setup rebuilt VF2 `8ae35a3c` and Daytona `78e28733` and reused the same stick automatically. The second Setup FEL session committed enhanced B `b5700e29` and centered C `3b556364` after readback verification. All 39 stick runtime, boot and gameplay screenshot pins matched. Both save directories were preserved. The source stick held no save files in those directories.
+- **Normal boot:** PASS on the owner's report after booting with the stick in 2P. The owner reported the run complete, including the centered splash and enhanced menu.
+- **Evidence:** `build/daytona/public-release-readiness/first-backup-qualification/experiment-20261229.md` and the dated FEL, cabinet and PC receipts in the same directory.
