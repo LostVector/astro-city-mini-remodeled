@@ -6,11 +6,11 @@ Paths beginning `release/`, `usb-boot/` and `vf2-candidate/` are relative to `to
 
 | Path | SHA-256 | Source and recipe | Evidence |
 | --- | --- | --- | --- |
-| `boot/batocera` | `8376c7674da6294573d484831efbcf3837729dafee368d67c620f4a831b01e32` | Approved owner-local squashfs. The previous `61f010f0` squashfs was derived from historical R315 `0fffca16`. The 5,504,116-byte fallback ELF was replaced by an absolute symlink to the owner-built stick frontend. | Approved 2026-12-28. Owner-local Windows reconstruction matched byte for byte. The PC verified all 31 stick pins after the update. |
+| `boot/batocera` | `3b34b544ba1695aa69c47b84974788583e72f177759680c31d5b81bec2c1c5ec` | Approved owner-local squashfs. The previous `61f010f0` squashfs was derived from historical R315 `0fffca16`. The 5,504,116-byte fallback ELF was replaced by an absolute symlink to the owner-built stick frontend. | Approved 2026-12-28. Owner-local Windows reconstruction matched byte for byte. The PC verified all 31 stick pins after the update. |
 | `vf2/runtime/asound.conf` | `eb3d9f5643a947d48dbb118895e21ae9731cd0aed29bfa72f23f7216102279f4` | `708a644` exact `tools/acm/asound.conf` blob. | R315 inherited file. Latest installed bytes are unverified |
-| `vf2/runtime/atlas-bank.txt` | `0f313cc39f3f22d0ad8bf81079d6541d266ba1c9994c05adbe8f7c7c69c74d70` | R302 replay-derived material keys. The owner keeps the bank locally. It is excluded from public payloads, and Daytona has an on-demand fallback. | R315 inherited file. Latest installed bytes are unverified |
-| `vf2/runtime/clock-watch` | `685f54d87cbad5ca0b7cd57c4125de641501542a6207fbf12405e69b217c7c1c` | Source `0400e46` and the [open helper recipe](owner-setup/build-release-helpers.sh). The Debian rebuild is a candidate replacement, pending acceptance. | Advisory SHA256SUMS. Linaro 4.9.4 `-std=gnu99 -Os -static -s -mthumb` produces the same size with a different build ID and a few byte differences |
-| `vf2/runtime/compose-icon` | `584965f52bebf3a42169e0da9a41ce546e798d0d962976da91c98df6eaefa317` | The [open helper recipe](owner-setup/build-release-helpers.sh) builds `usb-boot/compose-icon.c` with committed stb headers. The public replacement needs qualification before replacing the archived binary. | R315 inherited file. Latest installed bytes are unverified |
+| `vf2/runtime/atlas-bank.txt` | `0f313cc39f3f22d0ad8bf81079d6541d266ba1c9994c05adbe8f7c7c69c74d70` | Approved data-only R302 index containing material IDs and entry counts. [Recipe and capture provenance](owner-setup/ATLAS-BANK.md). | R315 inherited file. Latest installed bytes are unverified |
+| `vf2/runtime/clock-watch` | `8d0aad85fec6b6247bc998dde8185cff969e819f2c0c0fa4e524fcf289b5f5e8` | Source `0400e46` and the [open helper recipe](owner-setup/build-release-helpers.sh). The approved Debian rebuild passed the recorded and boundary telemetry fixtures. | Advisory SHA256SUMS. Linaro 4.9.4 `-std=gnu99 -Os -static -s -mthumb` produces the same size with a different build ID and a few byte differences |
+| `vf2/runtime/compose-icon` | `fde42d5e851dc8a471e91930e7b4f9824da6cda6a7b17cb7eff5556be478fa72` | The [open helper recipe](owner-setup/build-release-helpers.sh) builds `usb-boot/compose-icon.c` with committed stb headers. The approved build produced byte-identical composed artwork across all eight tested title and language combinations. | R315 inherited file. Latest installed bytes are unverified |
 | `vf2/runtime/daytona-acm` | `78e287336ba033561c43d16148130681b686c8cf7bba245eba1176955a8663f5` | 9ed4125 built with [build-daytona-release.sh](release/build-daytona-release.sh) and the archived compiled TGP object. | PC-staged paced release. Flags-off matched all three cabinet replays. |
 | `vf2/runtime/daytona-lcd-pace.so` | `4efc5f0d88d7ef43852a6afcd52c9e3a97243353c9ebbcb41de8a571404bc0f8` | 25ec4a7 compiled from `vf2-candidate/lcd-pace.c` with the ARM helper recipe. | PC-staged paced release. Evdev passes through with tracing enabled. |
 | `vf2/runtime/daytona.env` | `1edc8bba5a51f49b712f44a8342468faeef1c696a697733654c4764634c82a2a` | Historical R315 environment. The accepted replacement is the exact committed `owner-setup/daytona.env` blob, SHA-256 `79e2cade`. | R315 inherited file. Latest installed bytes are unverified |
@@ -64,9 +64,9 @@ These are the historical members of the archived R315 `boot/batocera` squashfs. 
 | `/sbin/init` | `f6ee961632dcb29fd3405790dbbb63ee32b388770706ffaa5ce06e58b56488d8` | Exact `409ef71` blob in `usb-boot/init`. |
 | `/bin/busybox` | `189fe7e40251a79bc029db93edd78ffed0c70cd319ab5dee2603ae7fdb267a2a` | External input. |
 | `/opt/vf2/asound.conf` | `eb3d9f5643a947d48dbb118895e21ae9731cd0aed29bfa72f23f7216102279f4` | Exact `708a644` blob in `tools/acm/asound.conf`. |
-| `/opt/vf2/compose-icon` | `584965f52bebf3a42169e0da9a41ce546e798d0d962976da91c98df6eaefa317` | The [open helper recipe](owner-setup/build-release-helpers.sh) provides the public candidate. Updating the archived squashfs member needs approval and qualification. |
+| `/opt/vf2/compose-icon` | `fde42d5e851dc8a471e91930e7b4f9824da6cda6a7b17cb7eff5556be478fa72` | The same approved source build as the runtime member. The squashfs repack changed only this entry. |
 | `/opt/vf2/env.sh` | `09638357c4db8ad9838933474a0c8caf9d08ba89fadc29d068c7c84dc4e634d3` | Exact historical Git blob `e823f5d3` from `90b5872`. |
-| `/opt/vf2/evlog` | `a54adab2b5a15d3f516f8d22803a6872e412cfb1ef8ac4a1d9e4f7288b135723` | Historical squashfs binary; the source-built runtime replacement is `22f492d7`. Changing the member needs approval and qualification. |
+| `/opt/vf2/evlog` | `a54adab2b5a15d3f516f8d22803a6872e412cfb1ef8ac4a1d9e4f7288b135723` | Exact rebuild of the historical fallback from `38daf8a` using [the helper recipe](owner-setup/build-release-helpers.sh). It retains the historical behavior for `-p`; runtime evlog is the separate `22f492d7` build. |
 | `/opt/vf2/run-vf2.sh` | `b060d867dade01adcf793651ec13fe00cf8098af21634f32b70c762675259de4` | Exact historical Git blob `b1971b59` from `90b5872`. |
 | `/opt/vf2/switchroot` | `3f68694f4ae57ba72f2297a9f2ee5d1ebc524c48674107abf682db0502ee931f` | Exact Debian armhf GCC 12.2.0-14 rebuild using `-O2 -static -mcpu=cortex-a7`. See [the open helper recipe](owner-setup/build-release-helpers.sh). |
 | `/opt/vf2/vf2-acm` | `97cdff23367f72301ee18ec5d6c106fed1879d60a397d62854c156098f7973f8` | Historical ROM-derived fallback ELF excluded. The accepted owner-local squashfs uses a symlink to the executable Setup builds from the owner's ROMs. |
@@ -101,9 +101,9 @@ before and after staging. The same source and notices cover the duplicate
 runtime libraries in the squashfs. Include the matching glibc sources and
 distribution compliance materials for statically linked helper builds.
 
-The accepted owner-local squashfs still carries historical compose-icon
-and evlog binary members. The helper recipe builds the reviewed sources,
-but those candidate bytes and the clock-watch and compose-icon runtime
-candidates differ from the accepted hashes. Keep these as review
-candidates until the boot and runtime replacements are qualified and
-accepted. No accepted hash was changed to source these candidates.
+The approved helper update replaces clock-watch, runtime compose-icon,
+and squashfs compose-icon with reproducible source builds. The
+squashfs evlog builds byte for byte from its historical committed source,
+and the atlas bank regenerates from local replay key captures without a
+hash change. The squashfs template still excludes the owner's BusyBox,
+and the accepted rebuilt image materializes to `3b34b544` on Windows.
