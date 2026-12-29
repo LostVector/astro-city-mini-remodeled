@@ -91,6 +91,32 @@ These are measured from the stick, launched from the stock menu with the shipped
 
 [Owner-local splash C checklist](OWNER-SPLASH-C-CHECKLIST.md)
 
+### Owner menu art package candidate
+
+On December 28, 2026, the project owner approved packaging the eight gameplay
+screenshots already on their stick. This screenshot-only exception covers
+`new_game_050.png`, `new_game_051.png`, and the three
+`game_details_hi_050_*.png` and `game_details_hi_051_*.png` cards per title.
+[The screenshot manifest](owner-setup/menu-art-screenshot-pins.json) pins the
+exact files from the owner's December 27 full-stick backup. Build Setup with
+those input files. The build and installer both verify them before use.
+
+1. **Manifest and flags.** Section 1 remains the accepted runtime and boot
+   manifest. The launcher, supervisor, game binaries, and environment files
+   match the accepted versions. This package changes Setup and its menu assets.
+2. **Build and tests.** Setup renders 32 panels from source recipes and the
+   verified factory backup. The control panels use the owner's stock control
+   panel. Re-run the screenshot, stock-image and ROM checks for the package.
+3. **Controls and results.** This candidate changes no game or runtime code.
+   The next cabinet smoke test should check that Setup preserves custom cards
+   and that all 40 menu images display correctly. A new live result is pending.
+4. **Rollback and cleanup.** Preserve the existing release and menu tree on the
+   PC. Restore the previous Setup or owner menu archive if requested. The
+   installer stages temporary files outside the 40-image menu tree and removes
+   them at completion. No candidate stick writes occurred.
+5. **Acceptance.** The owner approved the screenshot packaging exception.
+   The cabinet smoke test is still pending.
+
 ## Changelog
 
 - 2026-12-28: file created from the user's stick after the Daytona 57.52 Hz pacing + initials install (daytona-acm `78e28733`, run-overlay-game `00248e38`, daytona-lcd-pace.so `4efc5f0d`).

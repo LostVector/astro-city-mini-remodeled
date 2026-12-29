@@ -193,16 +193,22 @@ def glow_text(canvas: Image.Image, text: str, path: Path, cap: int,
     canvas.alpha_composite(layer, (left - pad, top - pad))
 
 
-def title_row(path: Path, size: tuple[int, int], font: Path) -> None:
+def title_row_image(size: tuple[int, int], font: Path, label: str) -> Image.Image:
     canvas = Image.new("RGBA", size, TRANSPARENT)
-    place(canvas, ink(LABEL, font, ROW_CAP, INK), ROW_LEFT, ROW_TOP,
+    place(canvas, ink(label, font, ROW_CAP, INK), ROW_LEFT, ROW_TOP,
           ROW_CONDENSE)
+    return canvas
+
+
+def title_row(path: Path, size: tuple[int, int], font: Path) -> None:
+    canvas = title_row_image(size, font, LABEL)
     path.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(path, "PNG")
 
 
 def detail_block(
-    size: tuple[int, int], font: Path, language: int, values: tuple[str, ...]
+    size: tuple[int, int], font: Path, language: int, values: tuple[str, ...],
+    simplified_font: Path | None = None,
 ) -> Image.Image:
     """Render the four native detail fields in their fixed columns."""
     mask = Image.new("L", size)
@@ -213,8 +219,10 @@ def detail_block(
     # Noto Sans CJK is the corresponding Source Han Sans design.
     fallback = None
     if language == 3:
-        fonts = Path(__file__).resolve().parents[4] / "assets" / "fonts"
-        fallback = ImageFont.truetype(str(fonts / "NotoSansSC-Bold.ttf"), 26)
+        if simplified_font is None:
+            fonts = Path(__file__).resolve().parents[4] / "assets" / "fonts"
+            simplified_font = fonts / "NotoSansSC-Bold.ttf"
+        fallback = ImageFont.truetype(str(simplified_font), 26)
 
     def draw_line(x: int, baseline: int, word: str) -> None:
         if fallback is None or not any(c in "发统戏竞" for c in word):

@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory)][string]$Output,
     [Parameter(Mandatory)][string]$ArmAssets,
-    [Parameter(Mandatory)][string]$DriverAssets
+    [Parameter(Mandatory)][string]$DriverAssets,
+    [Parameter(Mandatory)][string]$GameplayCards
 )
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -13,10 +14,23 @@ if ($LASTEXITCODE -ne 0 -or $version -ne $expected) {
 $outputPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
 if (Test-Path -LiteralPath $outputPath) { throw 'Select a new output path.' }
 $files = @('rom-manifest.json', 'windows-stick.ps1', 'prepare-kit-ram-test.py',
-           'run-kit-arm.py', 'archive-maintenance-dump.py', 'build-kit-nandargs-memboot.py',
+           'run-kit-arm.py', 'menu-art-placeholders.json', 'menu-art-screenshot-pins.json', 'archive-maintenance-dump.py', 'build-kit-nandargs-memboot.py',
            'build-maintenance-ramdisk.py', 'maintenance-init.sh', 'maintenance-job.sh',
            'maintenance-progress.sh', 'device-adapter.sh', 'installer-init.sh')
 $data = foreach ($name in $files) { '--add-data'; "$root/$name;." }
+$data += @('--add-data', "$root/../usb-boot/stock/make-art.py;menu-art")
+foreach ($name in @('NotoSansSC-Bold.ttf', 'OFL-NotoSansCJK.txt')) {
+    $data += @('--add-data', "$root/../../../assets/fonts/$name;menu-art")
+}
+$cards = (Resolve-Path -LiteralPath $GameplayCards).Path
+$cardPins = Get-Content -LiteralPath "$root/menu-art-screenshot-pins.json" -Raw | ConvertFrom-Json
+foreach ($entry in $cardPins.PSObject.Properties) {
+    $file = Join-Path $cards $entry.Name
+    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $entry.Value) {
+        throw "Approved screenshot failed verification: $($entry.Name)"
+    }
+    $data += @('--add-data', "$file;gameplay-cards")
+}
 $assets = (Resolve-Path -LiteralPath $ArmAssets).Path
 foreach ($name in @('busybox', 'bootstatus-production', 'bootstatus-maintenance', 'usb-poll-delay')) {
     $data += @('--add-data', "$assets/$name;owner-assets")

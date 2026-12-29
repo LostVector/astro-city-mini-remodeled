@@ -130,7 +130,16 @@ def run(setup, backend, manifest, output, create_window):
               locked=True)
     demo.progress(tk.IntVar(value=56))
     shot("08-backup")
-    demo.done()
+    with patch.object(demo, "work", side_effect=lambda *args: pending.append(args)):
+        demo.add_menu_art(demo.archive, demo.done)
+        shot("08b-menu-art")
+    generate, ready, _ = pending.pop()
+    volume = output / "mock-stick"
+    with patch.object(wizard_module, "find_stick", return_value=mock_stick), patch.object(
+            wizard_module, "stick_root", return_value=volume), patch.object(
+            wizard_module, "install_menu_art") as install:
+        ready(generate(None))
+    install.assert_called_once_with(demo.archive, volume / "vf2/stock/images")
     shot("09-install-done")
     volume = output / "mock-stick"
     receipts = volume / "vf2/maint"
