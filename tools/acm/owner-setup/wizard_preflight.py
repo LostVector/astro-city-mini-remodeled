@@ -96,10 +96,10 @@ def scan(folder, scratch):
     build = folder / "owner-build"
     frontends = ("vf2/runtime/vf2-acm", "vf2/runtime/daytona-acm")
     if build.is_dir():
-        release_ok = ((release / "boot/batocera").is_file() and
+        release_ok = (not (release / "boot/batocera").exists() and
                       all(not (release / name).exists() for name in frontends) and
                       all((build / name).is_file() for name in (
-                          "manifest.json", "vf2/owner-tgp-bootstrap.exe",
+                          "manifest.json", "boot/batocera.template", "vf2/owner-tgp-bootstrap.exe",
                           "daytona/owner-tgp-bootstrap.exe",
                           "toolchain/bin/arm-linux-gnueabihf-g++.exe",
                           "toolchain/bin/arm-linux-gnueabihf-strip.exe",

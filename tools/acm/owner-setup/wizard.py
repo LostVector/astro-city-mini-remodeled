@@ -13,6 +13,7 @@ from tkinter import messagebox, ttk
 from datetime import date
 import ctypes
 
+from owner_boot import prepare_boot
 from owner_games import prepare_games, stage_games
 from owner_payload import materialize
 from owner_splash import build as build_owner_splash
@@ -381,10 +382,18 @@ class Setup:
             folder, inputs, manifest = self.make_inputs()
             stage = folder / "stage"
             stage.mkdir()
-            check_inputs(*self.inputs, inputs / INSTALL, stage)
-            if (self.directory / "owner-build").is_dir():
+            owner_bundle = self.directory / "owner-build"
+            local_boot = owner_bundle.is_dir()
+            if local_boot:
                 if self.owner_games is None:
                     raise ValueError("Prepare the game binaries before writing a stick.")
+                backups = sorted(self.directory.glob(BACKUP_PREFIX + "*"))
+                backup = next((path for path in backups if (path / "pc-verified").is_file()), None)
+                if backup is None:
+                    raise ValueError("The verified factory backup is needed to build the boot image.")
+                prepare_boot(backup, owner_bundle / "boot/batocera.template", stage / "boot/batocera")
+            check_inputs(*self.inputs, inputs / INSTALL, stage, local_boot=local_boot)
+            if local_boot:
                 stage_games(self.owner_games, stage / "vf2/runtime")
             current = find_stick(self.chosen)
             if update and not installed_receipt(stick_root(current)):
@@ -705,6 +714,8 @@ if __name__ == "__main__":
         worker_entry()
     elif sys.argv[1:2] == ["--derive-inputs"] and len(sys.argv) == 4:
         materialize(Path(sys.argv[2]), ROOT / "owner-assets", Path(sys.argv[3]))
+    elif sys.argv[1:2] == ["--derive-owner-boot"] and len(sys.argv) == 5:
+        prepare_boot(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]))
     elif sys.argv[1:2] == ["--derive-owner-splash"] and len(sys.argv) == 6:
         build_owner_splash(Path(sys.argv[2]), Path(sys.argv[3]), ROOT / "owner-assets",
                            Path(sys.argv[4]), Path(sys.argv[5]))
