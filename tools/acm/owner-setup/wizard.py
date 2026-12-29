@@ -351,8 +351,8 @@ class Setup:
             self.chosen = stick["Identity"]
             self.import_factory_backup(volume)
             return
-        if installed_receipt(volume) or restored_receipt(volume):
-            self.error("Choose a spare stick", "This stick already has an installation or restore receipt.",
+        if installed_receipt(volume):
+            self.error("Choose a spare stick", "This stick is still associated with an installed Mini.",
                        self.backup_usb)
             return
         if not messagebox.askyesno("Erase this drive for the backup?",
@@ -366,7 +366,7 @@ class Setup:
             _, _, manifest = self.make_inputs()
             current = find_stick(stick["Identity"])
             current_volume = stick_root(current)
-            if installed_receipt(current_volume) or restored_receipt(current_volume):
+            if installed_receipt(current_volume):
                 raise ValueError("The stick status changed. Select it again.")
             formatted = format_stick(current)
             stage_backup_session(stick_root(formatted))
