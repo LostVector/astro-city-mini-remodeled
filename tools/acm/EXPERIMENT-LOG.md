@@ -387,3 +387,9 @@ The 209170 ms entry is uptime, not an elapsed write interval. The cabinet BusyBo
 ### 2026-12-28 · Daytona Saturn-style slide rules D1–D3
 
 **REJECTED FOR RELEASE.** The literal Saturn front-slip change worsened the direct Beginner replay. The arcade-native D1 zero-drive recovery, D2 timer ceiling, and D3 stricter onset entered no slide on the Beginner waypoint route. All arms returned a 27.67-second best displayed lap, progress 528 at tick 6800, 70 lateral tire-effect ticks and 1645 track-contact ticks. The Expert standing starts entered slides. D1 shortened the Manual timer, D3 shortened Auto and increased Manual duration, and D2's new limit remained unexercised. None changed the measured launch wheelspin, spin-outs, progress or contacts. Patch-off ARM geometry, state and NVRAM matched all three release replays. Keep physics unchanged and capture the user's normal driving before selecting another chassis intervention. Evidence: `026fc5b`, `build/daytona/digital-chassis/slide-receipt.md`.
+
+## 2026-12-28 ? cabinet PASS, source-built USB helpers
+
+- **Installed:** `boot/batocera` `3b34b544`, `vf2/runtime/compose-icon` `fde42d5e`, and `vf2/runtime/clock-watch` `8d0aad85`. The squashfs evlog rebuild matched its prior bytes. All 31 accepted pins passed PC readback before the boot.
+- **Cabinet result:** With the Setup stick in 2P, the owner confirmed that the menu icons look correct and both VF2 and Daytona start.
+- **Scope:** This was a menu and launch smoke test. It did not measure gameplay, audio, or temperatures. See [the release qualification](owner-setup/RELEASE-QUALIFICATION.md) for the offline comparisons.
