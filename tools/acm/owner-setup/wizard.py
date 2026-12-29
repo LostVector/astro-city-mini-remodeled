@@ -391,7 +391,8 @@ class Setup:
         def build(_):
             roms = {"vf2": self.inputs[1], "daytona": self.inputs[2]}
             return prepare_games(self.directory, roms, self.cache / "owner-games",
-                                 lambda source, output: checked_worker(["generate-tgp.py", source, output]))
+                                 lambda source, output: checked_worker(["generate-tgp.py", source, output]),
+                                 archive=self.factory_backup)
 
         def ready(games):
             self.owner_games = games
@@ -402,7 +403,10 @@ class Setup:
 
     def usb(self):
         self.action = "owner-install"
-        self.selected.set(self.backup_stick or "")
+        if self.backup_stick is not None:
+            self.prepare_install_stick(self.backup_stick, prepared=True)
+            return
+        self.selected.set("")
         self.show(1, "Choose your USB stick",
                   "Use a removable USB stick of 2 GB or more. A fresh install erases the stick and uses up to 8 GiB.",
                   back=self.welcome)
@@ -494,7 +498,10 @@ class Setup:
             text += "\n\nAll files will be erased."
         if not messagebox.askyesno(heading, text, default="no"):
             return
-        self.chosen = stick["Identity"]
+        self.prepare_install_stick(stick["Identity"], update=update, reinstall=reinstall, prepared=prepared)
+
+    def prepare_install_stick(self, identity, *, update=False, reinstall=False, prepared=False):
+        self.chosen = identity
         self.show(1, "Preparing your stick", "Keep the stick connected while Setup writes and verifies the release.", locked=True)
         self.progress()
 
@@ -536,8 +543,12 @@ class Setup:
                 current = format_stick(current)
                 self.chosen = current["Identity"]
                 destination = stick_root(current)
+            if prepared and self.backup_stick is not None:
+                sums = destination / BACKUP_JOB / "backup/SHA256SUMS"
+                if sums.read_bytes() != (backup / "SHA256SUMS").read_bytes():
+                    raise ValueError("Reconnect the USB stick that backed up your Mini.")
             if prepared and (installed_receipt(destination) or restored_receipt(destination)):
-                raise ValueError("The prepared stick status changed. Select it again.")
+                raise ValueError("The prepared stick already has an installation receipt.")
             copy_stage(stage, destination, update, reinstall=reinstall)
             if update:
                 clear_completed_reinstall(destination)
@@ -556,7 +567,8 @@ class Setup:
                     updated()
             else:
                 self.arm()
-        self.work(prepare, ready, lambda error: self.error("The stick could not be prepared", error, self.usb, "Choose a stick"))
+        retry_label = "Retry with the backup stick" if self.backup_stick is not None else "Choose a stick"
+        self.work(prepare, ready, lambda error: self.error("The stick could not be prepared", error, self.usb, retry_label))
 
     def arm(self):
         self.transfer_started = False

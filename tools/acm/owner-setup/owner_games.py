@@ -34,10 +34,11 @@ def verify(path, expected, description):
         raise ValueError(f"{description} does not match this release. Setup stopped before writing the stick.")
 
 
-def firmware_inputs(folder):
+def firmware_inputs(folder, *, archive=None):
     from dissect.extfs import ExtFS
 
-    candidates = [folder / "nandd.img", *sorted(folder.glob("Astro City Mini backup */nandd.img"))]
+    candidates = ([archive / "nandd.img"] if archive is not None else
+                  [folder / "nandd.img", *sorted(folder.glob("Astro City Mini backup */nandd.img"))])
     for backup in candidates:
         if not backup.is_file():
             continue
@@ -70,7 +71,7 @@ def owner_build_inputs(folder):
     return bundle
 
 
-def prepare_games(folder, roms, cache, generate):
+def prepare_games(folder, roms, cache, generate, *, archive=None):
     bundle = owner_build_inputs(folder)
     manifest_path = bundle / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -85,7 +86,7 @@ def prepare_games(folder, roms, cache, generate):
             results[title] = saved
             continue
         if firmware is None:
-            firmware = firmware_inputs(folder)
+            firmware = firmware_inputs(folder, archive=archive) if archive is not None else firmware_inputs(folder)
         with tempfile.TemporaryDirectory(prefix=f"{title}-", dir=cache) as scratch:
             work = Path(scratch)
             game = bundle / title

@@ -137,16 +137,15 @@ def run(setup, backend, manifest, output, create_window):
             ready(build(None))
         assert demo.owner_games == build_result
         assert mocked.call_args.args[1] == {"vf2": Path("vf2.zip"), "daytona": Path("daytona.zip")}
-        assert demo.selected_stick() == mock_stick
-        shot("03b-install-stick")
-        with patch.object(wizard_module, "stick_root", return_value=Path("R:/")), patch.object(
-                wizard_module, "installed_receipt", return_value=False), patch.object(
-                wizard_module, "restored_receipt", return_value=False), patch.object(
-                wizard_module.messagebox, "askyesno", return_value=True) as confirmed:
-            demo.next.invoke()
-        assert "prepared backup stick" in confirmed.call_args.args[0]
+        assert mocked.call_args.kwargs["archive"] == demo.archive
+        assert demo.chosen == mock_stick["Identity"]
         shot("03c-prepare-install")
         prepare, ready, _ = pending.pop()
+        sums = volume / wizard_module.BACKUP_JOB / "backup/SHA256SUMS"
+        sums.parent.mkdir(parents=True, exist_ok=True)
+        demo.archive.mkdir(parents=True, exist_ok=True)
+        sums.write_bytes(b"mock manifest")
+        (demo.archive / "SHA256SUMS").write_bytes(sums.read_bytes())
         install_job = output / "mock-install-job"
         install_job.mkdir()
 
