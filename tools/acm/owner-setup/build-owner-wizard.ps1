@@ -13,10 +13,14 @@ if ($LASTEXITCODE -ne 0 -or $version -ne $expected) {
 $outputPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
 if (Test-Path -LiteralPath $outputPath) { throw 'Select a new output path.' }
 $files = @('rom-manifest.json', 'windows-stick.ps1', 'prepare-kit-ram-test.py',
-           'run-kit-arm.py', 'archive-maintenance-dump.py', 'build-kit-nandargs-memboot.py',
+           'run-kit-arm.py', 'menu-art-placeholders.json', 'archive-maintenance-dump.py', 'build-kit-nandargs-memboot.py',
            'build-maintenance-ramdisk.py', 'maintenance-init.sh', 'maintenance-job.sh',
            'maintenance-progress.sh', 'device-adapter.sh', 'installer-init.sh')
 $data = foreach ($name in $files) { '--add-data'; "$root/$name;." }
+$data += @('--add-data', "$root/../usb-boot/stock/make-art.py;menu-art")
+foreach ($name in @('NotoSansSC-Bold.ttf', 'OFL-NotoSansCJK.txt')) {
+    $data += @('--add-data', "$root/../../../assets/fonts/$name;menu-art")
+}
 $assets = (Resolve-Path -LiteralPath $ArmAssets).Path
 foreach ($name in @('busybox', 'bootstatus-production', 'bootstatus-maintenance', 'usb-poll-delay')) {
     $data += @('--add-data', "$assets/$name;owner-assets")

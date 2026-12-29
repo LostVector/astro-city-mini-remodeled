@@ -17,6 +17,7 @@ import ctypes
 
 from owner_boot import prepare_boot
 from owner_games import prepare_games, stage_games
+from owner_menu_art import install_menu_art
 from owner_payload import materialize
 from owner_splash import build as build_owner_splash
 from owner_workflow import (
@@ -399,11 +400,11 @@ class Setup:
             stage.mkdir()
             owner_bundle = self.directory / "owner-build"
             local_boot = owner_bundle.is_dir()
+            backups = sorted(self.directory.glob(BACKUP_PREFIX + "*"))
+            backup = next((path for path in backups if (path / "pc-verified").is_file()), None)
             if local_boot:
                 if self.owner_games is None:
                     raise ValueError("Prepare the game binaries before writing a stick.")
-                backups = sorted(self.directory.glob(BACKUP_PREFIX + "*"))
-                backup = next((path for path in backups if (path / "pc-verified").is_file()), None)
                 if backup is None:
                     raise ValueError("The verified factory backup is needed to build the boot image.")
                 prepare_boot(backup, owner_bundle / "boot/batocera.template", stage / "boot/batocera")
@@ -425,13 +426,18 @@ class Setup:
             copy_stage(stage, destination, update, reinstall=reinstall)
             if update:
                 clear_completed_reinstall(destination)
-            return manifest
+            return manifest, backup
 
-        def ready(manifest):
-            self.manifest = manifest
+        def ready(result):
+            self.manifest, backup = result
             if update:
-                self.done("Move the stick from this PC to the Mini’s 2P port to use the new release.",
-                          title="Stick updated")
+                def updated():
+                    self.done("Move the stick from this PC to the Mini’s 2P port to use the new release.",
+                              title="Stick updated")
+                if backup:
+                    self.add_menu_art(backup, updated)
+                else:
+                    updated()
             else:
                 self.arm()
         self.work(prepare, ready, lambda error: self.error("The stick could not be prepared", error, self.usb, "Choose a stick"))
@@ -597,6 +603,19 @@ class Setup:
         else:
             self.save_backup(volume)
 
+    def add_menu_art(self, backup, finished):
+        self.show(4, "Adding menu art",
+                  "Keep the Setup stick connected while Setup generates the title and control panels.",
+                  locked=True)
+        self.progress()
+
+        def generate(_):
+            volume = stick_root(find_stick(self.chosen))
+            install_menu_art(backup, volume / "vf2/stock/images")
+
+        self.work(generate, lambda _: finished(), lambda error: self.error(
+            "Menu art could not be added", error, lambda: self.add_menu_art(backup, finished), "Retry"))
+
     def save_backup(self, volume):
         path = next_archive(self.directory)
         self.show(4, "Saving your factory backup",
@@ -621,6 +640,9 @@ class Setup:
         def saved(_):
             progress.set(100)
             self.archive = path
+            self.add_menu_art(path, prepare_splash)
+
+        def prepare_splash():
             assets = ROOT / "owner-assets"
             if not (assets / "bootstatus-owner").is_file():
                 self.done()
