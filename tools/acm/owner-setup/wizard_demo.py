@@ -100,6 +100,7 @@ def run(setup, backend, manifest, output, create_window):
         assert check(None) is None
         ready(None)
         assert demo.action == "owner-backup"
+        assert demo.steps["text"].startswith("STEP 2 OF 7")
         shot("02-select-backup-stick")
         with patch.object(wizard_module, "stick_root", return_value=Path("R:/")), patch.object(
                 wizard_module, "installed_receipt", return_value=False), patch.object(
@@ -121,6 +122,7 @@ def run(setup, backend, manifest, output, create_window):
         demo.fel_event("transfer")
         shot("02e-backup-fel")
         demo.installing()
+        assert demo.steps["text"].startswith("STEP 2 OF 7")
         shot("02f-backup-on-mini")
         demo.receipt(volume, "exit=0")
         shot("02g-backup-returned")
@@ -204,9 +206,11 @@ def run(setup, backend, manifest, output, create_window):
             wizard_module, "clear_completed_reinstall"), patch.object(
             demo, "work", side_effect=lambda *args: pending.append(args)):
         demo.receipt(volume, "exit=0")
+        assert demo.steps["text"].startswith("STEP 6 OF 7")
         shot("08-verify-install")
         verify, ready, _ = pending.pop()
         ready(verify(None))
+    assert demo.steps["text"].startswith("STEP 7 OF 7")
     shot("09-install-done")
     demo.directory = original_directory
     demo.work = lambda *_: None

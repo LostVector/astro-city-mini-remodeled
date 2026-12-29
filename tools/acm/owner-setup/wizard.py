@@ -178,7 +178,16 @@ class Setup:
         self.scrollbar.pack_forget()
         self.canvas.yview_moveto(0)
         restoring = self.action == "restore-choice" or self.action.startswith("owner-restore")
-        self.steps["text"] = "RESTORE FACTORY" if restoring else f"STEP {step + 1} OF 6  ·  {STEPS[step].upper()}"
+        backup_flow = self.backup_planned or self.backup_stick is not None
+        if restoring:
+            self.steps["text"] = "RESTORE FACTORY"
+        elif self.action == "owner-backup":
+            self.steps["text"] = "STEP 2 OF 7  \u00b7  BACK UP YOUR MINI"
+        else:
+            number = step + 1 + int(backup_flow and step > 0)
+            total = 7 if backup_flow else 6
+            label = "VERIFY INSTALL" if self.used_preverified_backup and step == 4 else STEPS[step].upper()
+            self.steps["text"] = f"STEP {number} OF {total}  \u00b7  {label}"
         self.label(title, (0, 0), "Title.TLabel")
         if summary:
             self.label(summary, (7, 12))
