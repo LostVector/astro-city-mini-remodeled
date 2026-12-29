@@ -104,7 +104,7 @@ def run(setup, backend, manifest, output, create_window):
         shot("02-select-backup-stick")
         with patch.object(wizard_module, "stick_root", return_value=Path("R:/")), patch.object(
                 wizard_module, "installed_receipt", return_value=False), patch.object(
-                wizard_module, "restored_receipt", return_value=False), patch.object(
+                wizard_module, "restored_receipt", return_value=True), patch.object(
                 wizard_module.messagebox, "askyesno", return_value=True):
             demo.next.invoke()
         shot("02b-prepare-backup-stick")
@@ -112,8 +112,10 @@ def run(setup, backend, manifest, output, create_window):
         with patch.object(demo, "make_inputs", return_value=(output, output, manifest)), patch.object(
                 wizard_module, "find_stick", return_value=mock_stick), patch.object(
                 wizard_module, "stick_root", return_value=volume), patch.object(
-                wizard_module, "format_stick", return_value=mock_stick):
+                wizard_module, "restored_receipt", return_value=True), patch.object(
+                wizard_module, "format_stick", return_value=mock_stick) as formatter:
             ready(prepare(None))
+        formatter.assert_called_once_with(mock_stick)
         assert (receipts / "job").read_text() == "owner-backup"
         shot("02c-backup-listener-start")
         pending.pop()  # The standalone FEL mock below tests the shared connection worker.
