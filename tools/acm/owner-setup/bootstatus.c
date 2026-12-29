@@ -8,14 +8,12 @@
 #define PANEL_H 480
 #define FB_W    480
 #define FB_H    800
-#define EARLY_VISIBLE_COLS 720
 
 typedef unsigned int u32;
 #include "drv_display.h"
 static unsigned char *fb;
 static unsigned fb_len, fb_stride, pixel_bytes = 4;
 static int fb_xoff, fb_yoff, swap_rb, orientation = 1;
-static int status_x_offset;
 static u32 canvas[STRIP_H][STRIP_W];
 static u32 clean_snapshot[STRIP_H][STRIP_W];
 static int has_clean_snapshot;
@@ -298,7 +296,7 @@ struct maint_piece {
 #include <maint-data.h>
 
 static int maintenance_minutes, maintenance_active;
-static int maintenance_center = PANEL_W / 2;
+static const int maintenance_center = PANEL_W / 2;
 enum { MAINT_LABEL_BASELINE = 402, MAINT_DETAIL_BASELINE = 434, MAINT_BAR_TOP = 446 };
 
 static void maintenance_bar(int fill, unsigned alpha)
@@ -433,7 +431,7 @@ static void draw(const char *phase, int fill)
         if (fill > 0) bar(BAR_LEFT + fill, 255);
     }
     /* Move the entire strip in the early layout so wide masks keep their edges. */
-    copy_strip(status_x_offset);
+    copy_strip(0);
 }
 
 #ifdef BOOTSTATUS_HOST_TEST
@@ -452,10 +450,6 @@ int main(int argc, char **argv)
     }
 #endif
     int early = !s_eq(argv[5], "native");
-    if (early) status_x_offset = (EARLY_VISIBLE_COLS - PANEL_W) / 2;
-#ifdef BOOTSTATUS_MAINT
-    if (early) maintenance_center = EARLY_VISIBLE_COLS / 2;
-#endif
     fb = fixture;
     fb_len = early ? sizeof fixture : 804 * 486 * 4;
     fb_stride = early ? 1280 * 4 : 486 * 4;
@@ -828,10 +822,6 @@ static int fb_open(int flip)
 
     landscape = var.xres == PANEL_W;
     orientation = (landscape ? 0 : 1) + (flip ? 2 : 0);
-    if (early) status_x_offset = (EARLY_VISIBLE_COLS - PANEL_W) / 2;
-#ifdef BOOTSTATUS_MAINT
-    if (early) maintenance_center = EARLY_VISIBLE_COLS / 2;
-#endif
     pixel_bytes = var.bits_per_pixel / 8u;
     fb_xoff = (int)var.xoffset;
     fb_w = (int)var.xres;

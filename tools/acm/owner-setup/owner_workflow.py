@@ -162,6 +162,9 @@ def prepare_reinstall(volume):
     receipts = (
         "owner-install.log", "owner-restore.log", "owner-restore.journal",
         "owner-restore-C.log", "owner-restore-B.log", "pc-verified",
+        "owner-splash", "owner-update-C.log", "owner-update-C.journal",
+        "owner-rollback-C.log", "owner-rollback-C.journal",
+        "owner-centered", "owner-center-C.log", "owner-center-C.journal",
     )
     if journal.exists() or any((maint / name).exists() for name in receipts):
         # Preserve the old backup and receipts in a separate on-stick folder.

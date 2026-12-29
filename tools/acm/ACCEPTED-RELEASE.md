@@ -40,7 +40,7 @@ de1cde9dcdc341f25a9dba51f2f445a744255f4455c3c749ed10f5faafd58554  vf2/runtime/ov
 a3bd68ccbbd76155b0c49c24bafe3cc53a285fa06e4a4d26cdfe63fd368537a7  vf2/runtime/vf2-supervisor
 ```
 
-NAND (production pair): B `b5700e29`, C `6884253b`. Factory: B `0ea0a7b9`, C `17384579`.
+NAND B is `b5700e29`. C uses the [owner-stock-splash-v2 recipe](owner-setup/owner_splash.py). This unit's owner-built C is `3b55636474b5996ab117f3bedd8b6797a504eb37a8339bb5bbf21233adb3f91e`. Its factory B and C are `0ea0a7b9` and `17384579` respectively.
 
 ## 2. Pinned behavior and flags
 
@@ -89,11 +89,12 @@ These are measured from the stick, launched from the stock menu with the shipped
 8. **Clean stick:** no trial, bench or capture files are left behind after the change.
 9. **Update this file** when the user accepts the result.
 
-[Owner-local splash C offline checklist](OWNER-SPLASH-C-CHECKLIST.md)
+[Owner-local splash C checklist](OWNER-SPLASH-C-CHECKLIST.md)
 
 ## Changelog
 
 - 2026-12-28: file created from the user's stick after the Daytona 57.52 Hz pacing + initials install (daytona-acm `78e28733`, run-overlay-game `00248e38`, daytona-lcd-pace.so `4efc5f0d`).
 - 2026-12-28: restored the user's 40 local menu-art PNGs (`vf2/stock/images/...`) from the PC archive `local-menu-art`. All 40 hashes were verified on the stick, and the placeholder copies were archived. Art stays local-only, so it is not in the release package or git. The runtime manifest is unchanged.
 - 2026-12-28: removed `export DAYTONA_ADAPTIVE_DRAW=1` from daytona.env (`1edc8bba` → `79e2cade`), with the user's go. Checklist: only that file changed. Flag diff = that one line. Binary/launcher unchanged (`78e28733`/`00248e38`). From source (daytona-mini-trial 25ec4a7, acm_main.cpp ~2205-2222/2725), adaptive_draw only gates the predictive skip; the backlog deadline skip comes from `DAYTONA_FIXED_PACING`, and `input.poll` runs every tick, so the controls path is untouched. The launcher never sets ADAPTIVE. Presented frames and audio underruns are unmeasured live; the user accepted shipping before measuring. Rollback: the previous daytona.env is saved under `build/daytona/release-adaptive-off/before/`.
-- 2026-12-28: approved the boot squashfs pin `8376c767`. The immediate predecessor was `61f010f0`, derived from the historical R315 archive `0fffca16`. One entry changed. `/opt/vf2/vf2-acm` is a symlink to `/boot/vf2/runtime/vf2-acm`. Setup can reproduce the new squashfs using BusyBox from the owner's NANDD backup. The other 30 pins passed in the staged candidate. The stick readback and cabinet check are pending.
+- 2026-12-28: approved the boot squashfs pin `8376c767`. The immediate predecessor was `61f010f0`, derived from the historical R315 archive `0fffca16`. One entry changed. `/opt/vf2/vf2-acm` is a symlink to `/boot/vf2/runtime/vf2-acm`. Setup can reproduce the new squashfs using BusyBox from the owner's NANDD backup. The PC verified all 31 pins after writing the stick. The previous boot file is archived on the PC.
+- 2026-12-28: accepted owner splash recipe `owner-stock-splash-v2` and this unit's C `3b556364`, replacing `6761c877`. The owner confirmed the factory logo is centered on the cabinet. The factory raster is unshifted, and the status text and bar center at logical x=400. The Setup journal will be archived on the next PC insertion.

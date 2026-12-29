@@ -7,7 +7,7 @@ import runpy
 import zlib
 from pathlib import Path
 
-from owner_payload import OWNER_C, production_ramdisk
+from owner_payload import OWNER_C, OWNER_SPLASH_C, production_ramdisk
 from setup_image import ROOT, acmimg, kit_installer
 
 FACTORY_C = "173845795aab12589c8c0b3c5249809487fc1026a7f113fcc005db5b70026ddd"
@@ -16,14 +16,13 @@ FACTORY_ART = "c07d02e1252982d8cd79dacad061428e1d79d10acf068f0c0e196f1a2708de8c"
 KIT_KERNEL = "13286c3651b26ea2baad885ad7e6f56d748f117e8bb4aeee35556256c3f3dc60"
 KIT_ART = "bd58395d14d8b8d53fd274c60246b01bd16f445bc9c6948e2d362f3b54e87466"
 PRODUCTION_B = "b5700e2924a09cf59dc1d46055523807b8aeefacc39df6ee205a9f7d9c08a6bf"
-OWNER_STATUS = "abc0262a61097684c746fc5574035385c0f9c6d3e98e416c38a04aae5788d834"
+OWNER_STATUS = "f986ba48397fa5c3fef750241d450a56438d4d79d491ed6c759fae12f8972620"
 FACTORY_GZIP = 0x3DFF - 64
 KIT_GZIP = 0x3E8B - 64
 FACTORY_FRAME = 0x67ADC8
 KIT_FRAME = 0x562A18
 ROW = 480 * 4
 FRAME = 800 * ROW
-CLIP = 40 * ROW
 
 
 def digest(data):
@@ -79,11 +78,8 @@ def owner_kernel(original, factory_frame):
     verify_bytes(old, KIT_ART, "Kit Loading frame")
     if len(tail) != 52:
         raise ValueError("Unexpected zImage trailer")
-    # The portrait source's rows are the landscape panel's columns.
-    # Move the image left by forty logical columns and keep the 720 visible rows.
-    centered = (factory_frame[CLIP:FRAME - CLIP] + bytes(2 * CLIP)
-                if factory_frame is not None else bytes(FRAME))
-    decoded = raw[:KIT_FRAME] + centered + raw[KIT_FRAME + FRAME:]
+    frame = factory_frame if factory_frame is not None else bytes(FRAME)
+    decoded = raw[:KIT_FRAME] + frame + raw[KIT_FRAME + FRAME:]
     packed = gzip.compress(decoded, compresslevel=9, mtime=0)
     capacity = len(payload) - KIT_GZIP - len(tail)
     if len(packed) > capacity:
@@ -106,7 +102,7 @@ def owner_kernel(original, factory_frame):
     return acmimg.build_uimage(header, new_payload)
 
 
-def build(folder, kit, assets, base_c, output, plain=False):
+def build(folder, kit, assets, base_c, output, plain=False, previous=None):
     verify_backup(folder)
     baseline = base_c.read_bytes()
     verify_bytes(baseline, OWNER_C, "Production NANDC baseline")
@@ -126,10 +122,12 @@ def build(folder, kit, assets, base_c, output, plain=False):
     content = bytes(fat.image)
     output.mkdir()
     (output / "nandc.img").write_bytes(content)
-    (output / "before-nandc.img").write_bytes(baseline)
+    prior = baseline if previous is None else previous.read_bytes()
+    verify_bytes(prior, OWNER_C if previous is None else OWNER_SPLASH_C, "Previous installed NANDC")
+    (output / "before-nandc.img").write_bytes(prior)
     (output / "owner-c-transition").write_bytes(
-        f"{PRODUCTION_B} {OWNER_C} {digest(content)}\n".encode("ascii"))
-    result = {"recipe": "owner-stock-splash-v1", "plain": plain,
+        f"{PRODUCTION_B} {digest(prior)} {digest(content)}\n".encode("ascii"))
+    result = {"recipe": "owner-stock-splash-v2", "plain": plain,
               "nandc": digest(content), "UIMAGE": digest(kernel), "URAMDISK": digest(ramdisk),
               "factory_frame": None if frame is None else digest(frame),
               "base_nandc": OWNER_C}
@@ -142,8 +140,9 @@ def main():
     for name in ("backup", "kit", "assets", "base_c", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--plain", action="store_true")
+    parser.add_argument("--previous", type=Path)
     args = parser.parse_args()
-    print(json.dumps(build(args.backup, args.kit, args.assets, args.base_c, args.output, args.plain)))
+    print(json.dumps(build(args.backup, args.kit, args.assets, args.base_c, args.output, args.plain, args.previous)))
 
 
 if __name__ == "__main__":
