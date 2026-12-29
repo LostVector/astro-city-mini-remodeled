@@ -46,4 +46,4 @@ In the archive, start with `vf2-interactive-gpk-update.json` for exact launch fl
 
 ## Release packaging
 
-Reproduce the trained build and tested launch preset. Build a guided Windows setup flow that validates the user's ROM by contents, confirms the target drive, backs up the Mini, and stages files on USB. Package a versioned release, checksum, quick-start, and tested recovery steps. Review runtime redistribution and notices. Keep game data, ROM-derived build inputs, and firmware backups local. Direct any future PR to `LostVector/vf2-recomp`.
+Reproduce the trained build and tested launch preset. Build a guided Windows setup flow that validates the user's ROM by contents, confirms the target drive, backs up the Mini, and stages files on USB. Package a versioned release, checksum, quick-start, and tested recovery steps. Review runtime redistribution and notices. Keep game data, ROM-derived build inputs, and firmware backups local. Direct any future PR to `LostVector/astro-city-mini-remodeled`.

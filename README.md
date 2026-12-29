@@ -1,53 +1,34 @@
-<p align="center"><img src="assets/icon/icon.png" alt="Virtua Fighter 2 Recomp" width="160"></p>
+<h1 align="center">Astro City Mini - Remodeled</h1>
 
-<h1 align="center">Virtua Fighter 2 Recomp</h1>
-
-<p align="center"><b>Virtua Fighter 2 (SEGA, arcade, Model 2, 1994) as a native PC game: the game's own i960 program,
-recompiled to native code, with render scales up to 6x, widescreen and smooth motion at any refresh rate.</b></p>
+<p align="center"><b>Virtua Fighter 2 and Daytona USA on the original SEGA Astro City Mini: they join the cabinet's
+own menu from a USB stick, and run on its screen, controls and speaker with no PC attached.</b></p>
 
 <p align="center">
-  <a href="https://github.com/mr-finster/vf2-recomp/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/mr-finster/vf2-recomp?label=release"></a>
+  <a href="https://github.com/LostVector/astro-city-mini-remodeled/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/LostVector/astro-city-mini-remodeled?include_prereleases&label=release"></a>
   <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-blue"></a>
-  <img alt="Platforms" src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux%20%2F%20Steam%20Deck-informational">
+  <img alt="Runs on the Astro City Mini; Setup runs on Windows" src="https://img.shields.io/badge/runs%20on-Astro%20City%20Mini-informational">
+  <img alt="Setup: Windows" src="https://img.shields.io/badge/setup-Windows%2010%20%7C%2011-informational">
 </p>
 
 <p align="center">
-  <a href="https://vf2-recomp.pages.dev/">Play</a> ·
-  <a href="https://github.com/mr-finster/vf2-recomp/releases/latest">Download</a> ·
-  <a href="https://youtu.be/cUXXvIGlZ2c">Trailer</a> ·
-  <a href="#astro-city-mini">Astro City Mini</a> ·
-  <a href="#status">Status</a> ·
-  <a href="#controls">Controls</a> ·
-  <a href="https://github.com/mr-finster/vf2-recomp/issues">Report a bug</a>
+  <a href="https://github.com/LostVector/astro-city-mini-remodeled/releases/tag/acm-setup-v0.1.0-alpha">Download Setup</a> ·
+  <a href="tools/acm/owner-setup/OWNER-GUIDE.md">Owner guide</a> ·
+  <a href="#what-it-does-simply-put">What it does</a> ·
+  <a href="#what-you-need">What you need</a> ·
+  <a href="#built-on-virtua-fighter-2-recomp">Built on VF2 Recomp</a>
 </p>
-
-<p align="center">
-  <a href="https://vf2-recomp.pages.dev/img/montage.jpg"><img src="https://vf2-recomp.pages.dev/img/montage.jpg" alt="Virtua Fighter 2 Recomp at 3x: fights on five stages and the widescreen player select" width="800"></a>
-</p>
-
-<p align="center">
-  <a href="https://youtu.be/cUXXvIGlZ2c"><img src="https://img.youtube.com/vi/cUXXvIGlZ2c/maxresdefault.jpg" alt="Watch the trailer" width="560"></a>
-  <br><sub>The online trailer (click to watch on YouTube)</sub>
-</p>
-
-> [!IMPORTANT]
-> No game files are included: no ROMs and nothing made from them. You need your own dump of the game as MAME's
-> `vf2` set (`vf2.zip`, Version 2.1). It is read on your computer, and the game's program is recompiled there each
-> time it starts. An unofficial fan project, not made, approved or supported by SEGA, and not affiliated with it.
-
-## Astro City Mini
-
-This fork adds a new target: the **original SEGA Astro City Mini**, the small plug-in arcade cabinet. With it,
-Virtua Fighter 2 and Daytona USA run on the Mini itself, on its own screen, stick, buttons and speaker, with no PC
-attached. Download: [Astro City Mini Setup 0.1.0-alpha](https://github.com/LostVector/vf2-recomp/releases/tag/acm-setup-v0.1.0-alpha)
-(Windows, pre-release). Full instructions: the [owner guide](tools/acm/owner-setup/OWNER-GUIDE.md).
 
 <p align="center">
   <img src="docs/acm/cabinet-framebuffer.png" alt="Virtua Fighter 2's attract mode, captured from the Astro City Mini's own screen" width="560">
   <br><sub>Virtua Fighter 2 running on the Mini, captured from its screen</sub>
 </p>
 
-### What it does, simply put
+> [!IMPORTANT]
+> No game files are included: no ROMs and nothing made from them. You supply your own MAME dumps of the games, and
+> Setup builds them on your PC. An unofficial fan project, not made, approved or supported by SEGA, and not
+> affiliated with it. Astro City Mini, Virtua Fighter 2 and Daytona USA are SEGA's.
+
+## What it does, simply put
 
 - **Two games join the Mini's menu.** Put the USB stick in the Mini's 2P port and turn it on: after a short
   "Starting from USB..." message you get the usual menu, with Virtua Fighter 2 and Daytona USA added to the list.
@@ -85,7 +66,7 @@ attached. Download: [Astro City Mini Setup 0.1.0-alpha](https://github.com/LostV
   <br><sub>Astro City Mini Setup: it checks your files, tells you when to plug in, and finishes with a backup on your PC</sub>
 </p>
 
-### What you need
+## What you need
 
 - An original Astro City Mini (not the Mini V or the Egret II Mini), its USB cable and a USB stick of 2 GB or more
 - A Windows 10 or 11 PC
@@ -100,6 +81,28 @@ attached. Download: [Astro City Mini Setup 0.1.0-alpha](https://github.com/LostV
 
 How it works on the inside: [tools/acm](tools/acm/README.md) (the Mini build) and
 [tools/acm/owner-setup](tools/acm/owner-setup/README.md) (Setup and the install steps).
+
+## Built on Virtua Fighter 2 Recomp
+
+Astro City Mini - Remodeled is a fork of [Virtua Fighter 2 Recomp](https://github.com/mr-finster/vf2-recomp), which
+turns the arcade game into a native PC game for macOS, Windows and Linux / Steam Deck, with render scales up to 6x,
+widescreen and smooth motion. The Mini versions of both games are built on its work. The rest of this page
+describes that PC version: [play it in a browser](https://vf2-recomp.pages.dev/),
+[download it](https://github.com/mr-finster/vf2-recomp/releases/latest),
+[watch the trailer](https://youtu.be/cUXXvIGlZ2c) or [report a PC bug](https://github.com/mr-finster/vf2-recomp/issues)
+upstream.
+
+<p align="center">
+  <a href="https://vf2-recomp.pages.dev/img/montage.jpg"><img src="https://vf2-recomp.pages.dev/img/montage.jpg" alt="Virtua Fighter 2 Recomp at 3x: fights on five stages and the widescreen player select" width="800"></a>
+</p>
+
+<p align="center">
+  <a href="https://youtu.be/cUXXvIGlZ2c"><img src="https://img.youtube.com/vi/cUXXvIGlZ2c/maxresdefault.jpg" alt="Watch the trailer" width="560"></a>
+  <br><sub>The online trailer (click to watch on YouTube)</sub>
+</p>
+
+The PC version needs MAME's `vf2` set (`vf2.zip`, Version 2.1). It is read on your computer, and the game's program
+is recompiled there each time it starts.
 
 ## About
 
