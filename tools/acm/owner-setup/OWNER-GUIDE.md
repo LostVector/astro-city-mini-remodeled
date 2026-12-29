@@ -31,4 +31,7 @@ Windows SmartScreen may warn about the unsigned Setup executable. Verify the dow
 
 ## Larger sticks
 
-The 64 GB and 128 GB fixtures passed the mocked Windows format flow and sparse-disk FAT32 staging and readback. A hardware check still needs disposable sticks of both sizes, Windows format and re-enumeration, verified staging, a Mini mount during installation, and stock and enhanced boot checks.
+Setup has been tested on real 2?32 GB sticks. Larger sticks are supported
+and use an 8 GiB FAT32 partition. Please report any problems with larger
+sticks. The real Windows formatter passed on attached 64 GiB and 128 GiB
+virtual disks, with a 1 MiB partition offset and 4 KiB clusters.
