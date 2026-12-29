@@ -125,6 +125,21 @@ exec qemu-arm-static "$@"
         run("restore-C", 0, "r1b_b", "factory_c")
         run("restore-B", 0, "factory_b", "factory_c")
         run("install-resume", 12, "factory_b", "factory_c")
+        snapshot = {part: (live / part).read_bytes() for part in parts}
+        # Refuse every attempt to call the write adapter, even a same-byte write.
+        plain_adapter = adapter.read_text()
+        adapter.write_text(plain_adapter + '\nadapter_write() { touch "$ACM_FORBIDDEN_WRITE"; return 1; }\n')
+        marker = root / "forbidden-write"
+        env["ACM_FORBIDDEN_WRITE"] = str(marker)
+        run("owner-backup", 0, "factory_b", "factory_c")
+        assert not marker.exists()
+        assert all((live / part).read_bytes() == snapshot[part] for part in parts)
+        first_backup = install / "factory-backup-session/backup"
+        assert (install / "factory-backup-session/journal").read_text() == "backup-verified\n"
+        assert all((first_backup / f"{part}.img").read_bytes() == snapshot[part] for part in parts)
+        assert len((first_backup / "SHA256SUMS").read_text().splitlines()) == 7
+        print("PASS backup-only copied all seven NANDs and invoked no write adapter")
+        adapter.write_text(plain_adapter)
         target = install / "target/nandc.img"
         target.write_bytes(b"unexpected production image")
         run("install-checkpoint", 13, "factory_b", "factory_c")
@@ -158,7 +173,25 @@ exec qemu-arm-static "$@"
         assert pending.read_bytes()[-1:] == b"X"
         pending.unlink()
         env["ACM_FIXTURE_QEMU"] = "qemu-arm-static"
+        approved = install / "backup"
+        shutil.copytree(first_backup, approved)
+        sums = approved / "SHA256SUMS"
+        marker = approved / "pc-verified"
+        marker.write_text("0" * 64 + "\n")
+        run("owner-install", 14, "factory_b", "factory_c")
+        good_manifest = sums.read_bytes()
+        good_b = (approved / "nandb.img").read_bytes()
+        (approved / "nandb.img").write_bytes(values["tampered_b"])
+        sums.write_bytes(good_manifest.replace(digest(good_b).encode(), digest(values["tampered_b"]).encode()))
+        marker.write_text(digest(sums.read_bytes()) + "\n")
+        run("owner-install", 12, "factory_b", "factory_c")
+        (approved / "nandb.img").write_bytes(good_b)
+        sums.write_bytes(good_manifest)
+        marker.write_text(digest(sums.read_bytes()) + "\n")
+        adapter.write_text(plain_adapter + '\nadapter_backup() { return 1; }\n')
         run("owner-install", 0, "production_b", "production_c")
+        adapter.write_text(plain_adapter)
+        print("PASS installation rejected an unverified backup and reused the verified backup without dumping again")
         assert (install / "target/nandb.img").read_bytes() == values["production_b"]
         (maint / "pc-verified").write_text(digest((install / "backup/SHA256SUMS").read_bytes()) + "\n")
         run("owner-restore-B", 12, "production_b", "production_c")

@@ -346,7 +346,8 @@ static int maintenance_draw(const char *phase, int fill)
     int failed = phase[0] == 'e' && phase[1] == 'r' && phase[2] == 'r' &&
         phase[3] == '-' && phase[4] >= '0' && phase[4] <= '9' &&
         phase[5] >= '0' && phase[5] <= '9';
-    int done = s_eq(phase, "maint-done");
+    int backup_done = s_eq(phase, "maint-backup-done");
+    int done = backup_done || s_eq(phase, "maint-done");
     if (phase[0] == 'd' && phase[1] == 'u' && phase[2] == 'm' && phase[3] == 'p' &&
         phase[4] == '-' && phase[5] >= '1' && phase[5] <= '7') {
         line[0] = &maint_dump;
@@ -360,7 +361,7 @@ static int maintenance_draw(const char *phase, int fill)
     else if (s_eq(phase, "maint-write-b")) line[0] = &maint_write_b;
     else if (s_eq(phase, "maint-verify-c")) line[0] = &maint_verify_c;
     else if (s_eq(phase, "maint-verify-b")) line[0] = &maint_verify_b;
-    else if (done) line[0] = &maint_done;
+    else if (done) line[0] = backup_done ? &maint_backup_done : &maint_done;
     else if (failed) {
         line[0] = &maint_failed;
         line[1] = maint_digits[phase[4] - '0'];
@@ -937,7 +938,7 @@ static int run(const char *state_path, int flip, int maintenance)
                 if (phase_changed) kmsg_phase_draw(phase, up);
                 last_fill = fill;
             }
-            if (maintenance && (s_eq(phase, "maint-done") ||
+            if (maintenance && (s_eq(phase, "maint-done") || s_eq(phase, "maint-backup-done") ||
                     (phase[0] == 'e' && phase[1] == 'r' && phase[2] == 'r' && phase[3] == '-')))
                 break;
         }

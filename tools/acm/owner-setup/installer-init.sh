@@ -5,6 +5,7 @@ set -eu
 images=$1
 job=$2
 action=$3
+if [ "$action" = backup-only ]; then export ACM_INSTALL_READONLY=1; fi
 busybox=${ACM_FIXTURE_BUSYBOX:-/bin/busybox}
 bb() {
     if [ -n "${ACM_FIXTURE_QEMU:-}" ]; then "$ACM_FIXTURE_QEMU" "$busybox" "$@"
@@ -26,9 +27,6 @@ for part in $partitions; do
 done
 live_c_path=$(adapter_path nandc)
 live_b_path=$(adapter_path nandb)
-for part in nandc nandb; do
-    [ -f "$job/target/$part.img" ] && [ ! -L "$job/target/$part.img" ] || exit 10
-done
 digest() {
     result=$(progress_hash "$1") || return 1
     printf '%s\n' "${result%% *}"
@@ -62,6 +60,42 @@ rollback() {
     exit 21
 }
 
+backup_partitions() {
+    bb mkdir "$job/backup" || exit 14
+    index=0
+    for part in $partitions; do
+        index=$((index + 1))
+        progress_stage "dump-$index"
+        path=$(adapter_path "$part") &&
+            expected=$(digest "$path") &&
+            adapter_backup "$path" "$job/backup/$part.img" &&
+            verify "$job/backup/$part.img" "$expected" || exit 14
+        printf '%s  %s.img\n' "$expected" "$part" >>"$job/backup/SHA256SUMS"
+    done
+}
+
+verify_pc_backup() {
+    [ -f "$job/backup/pc-verified" ] && [ ! -L "$job/backup/pc-verified" ] &&
+        [ -f "$job/backup/SHA256SUMS" ] && [ ! -L "$job/backup/SHA256SUMS" ] &&
+        [ "$(bb cat "$job/backup/pc-verified")" = "$(digest "$job/backup/SHA256SUMS")" ] || exit 14
+    for part in $partitions; do
+        [ -f "$job/backup/$part.img" ] && [ ! -L "$job/backup/$part.img" ] &&
+            [ "$(digest "$job/backup/$part.img")" = "$(prior_digest "$part")" ] || exit 14
+    done
+    verify "$live_c_path" "$(prior_digest nandc)" &&
+        verify "$live_b_path" "$(prior_digest nandb)" || exit 12
+}
+
+if [ "$action" = backup-only ]; then
+    [ ! -e "$job/journal" ] || exit 11
+    backup_partitions
+    record backup-verified
+    exit 0
+fi
+
+for part in nandc nandb; do
+    [ -f "$job/target/$part.img" ] && [ ! -L "$job/target/$part.img" ] || exit 10
+done
 target_c=$(digest "$job/target/nandc.img")
 target_b=$(digest "$job/target/nandb.img")
 for part in nandc nandb; do
@@ -78,17 +112,12 @@ case "$action" in
             exit 0
         fi
         [ ! -e "$job/journal" ] || exit 11
-        bb mkdir "$job/backup" || exit 14
-        index=0
-        for part in $partitions; do
-            index=$((index + 1))
-            progress_stage "dump-$index"
-            path=$(adapter_path "$part") &&
-                expected=$(digest "$path") &&
-                adapter_backup "$path" "$job/backup/$part.img" &&
-                verify "$job/backup/$part.img" "$expected" || exit 14
-            printf '%s  %s.img\n' "$expected" "$part" >>"$job/backup/SHA256SUMS"
-        done
+        if [ -e "$job/backup" ]; then
+            progress_stage maint-verify
+            verify_pc_backup
+        else
+            backup_partitions
+        fi
         [ "$(digest "$job/backup/nandc.img")" = "$live_c" ] &&
             [ "$(digest "$job/backup/nandb.img")" = "$live_b" ] || exit 14
         printf '%s %s\n' "$target_c" "$target_b" >"$job/target-pair"

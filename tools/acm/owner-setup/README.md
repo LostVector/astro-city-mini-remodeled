@@ -21,13 +21,16 @@ The Mini switch stays ON. Its single cable provides power and connects to the PC
 | Page | Start state | Owner action | End state |
 | --- | --- | --- | --- |
 | Welcome and preflight | Cable in its current state, stick in its current port | Put the kit and ROM files beside Setup. | Cable and stick stay in place. |
+| Back up your Mini | Mini cable unplugged, stick at PC | Confirm the stick, wait until Setup listens, then move the stick to 2P and connect the Mini cable. | Cable at PC, stick in 2P for a read-only backup. |
+| Copying the factory backup | Cable at PC, stick in 2P | At BACKUP DONE - UNPLUG, unplug the Mini cable, then return the stick to the PC. | Mini off, stick at PC for backup import. |
+| Verifying your factory backup | Mini off, stick at PC | Leave the stick connected until all seven images are verified and game preparation completes. | Mini off, verified PC backup available for install. |
 | Choose a stick / Restore factory | Cable in its current state | Connect the stick to this PC. Choose it and, for restore, a verified factory backup. Confirm the selected operation. | Stick at PC. Cable stays in its current state. |
 | Preparing your stick / Checking the factory backup | Stick at PC | Leave the stick connected to the PC while Setup prepares or checks it. | Stick at PC. |
 | Starting the connection | Stick at PC for a new job, or in its current port after reconnect | Leave the stick in place while Setup starts listening. | Cable and stick stay in place. |
 | Connect the Mini | Setup listening, cable plugged in or unplugged | Move the stick from the PC to the Mini’s 2P port if needed. Plug the Mini cable into the PC, reconnecting it if it is already plugged in. | Cable at PC, stick in 2P. Mini powered. |
 | Sending the installer / Connecting for factory restore | Cable at PC, stick in 2P | Leave both connected. | Mini remains powered. |
 | Installing on the Mini / Restoring factory settings | Cable at PC, stick in 2P | Wait for DONE - UNPLUG. Unplug the Mini cable, then move the stick from 2P to this PC. | Mini unplugged and off, stick at PC. |
-| Saving your factory backup | Mini unplugged, stick at PC | Keep the stick at the PC while Setup verifies the copy. | Mini unplugged, stick at PC. |
+| Verifying installation | Mini unplugged, stick at PC | Keep the stick here until Setup checks the install receipt. | Mini unplugged, stick at PC. |
 | Setup complete | Mini unplugged, stick at PC | To play, move the stick to 2P and plug in the Mini cable. | Mini powered with stick in 2P. Stock starts when powered without the stick. |
 | Factory restore complete | Mini unplugged, stick at PC | Leave the stick at the PC and plug the Mini cable into the PC or a USB charger. | Mini powered without the stick. Stock menu starts. |
 | Stick updated | Stick at PC, Mini outside an install session | Move the stick back to 2P to use the new release. | Stick in 2P. |

@@ -13,12 +13,13 @@ Windows SmartScreen may warn about the unsigned Setup executable. Verify the dow
 
 ## Install
 
-1. **Preflight.** Resolve any missing kit or ROM entries. Leave the ZIPs zipped beside Setup and select **Check again**.
-2. **Choose your USB stick.** Confirm its drive letter and model before Setup prepares it.
-3. **Connect the Mini.** Keep the Mini unplugged if Setup offers the one-time USB driver install. Approve the administrator prompt, then wait for Setup to say it is listening. When Setup is listening, move the stick from the PC to the Mini’s 2P port. With the Mini’s switch ON, connect its USB data cable to the PC. If it is already connected, reconnect it.
-4. **Install.** Keep both connected while the Mini shows progress. At **DONE - UNPLUG**, unplug the Mini’s cable, then move the stick from 2P back to the PC.
-5. **Factory backup.** Setup verifies the backup and saves it beside the executable. Keep a second copy of that folder.
-6. **Setup complete.** Move the stick to 2P and plug in the Mini’s cable to play. Start the Mini without the stick for the stock menu.
+1. **Preflight.** Resolve missing kit or ROM entries. Leave the archives zipped beside Setup and select **Check again**.
+2. **Back up your Mini.** If Setup finds no verified factory backup, keep the Mini unplugged and select the USB stick at the PC. Setup prepares the stick. When Setup is listening, move the stick to 2P and plug the Mini's power and data cable into the PC with the Mini switch ON. At **BACKUP DONE - UNPLUG**, unplug the Mini cable to turn it off. Move the stick back to the PC. Setup saves and verifies all seven factory NAND images. This session only reads NAND. Keep a second copy of the verified backup. Setup skips this session when it finds a verified backup beside itself.
+3. **Prepare the install.** Leave the stick at the PC and the Mini unplugged. Setup builds the games, boot image, owner boot screen and menu art. Confirm the stick when Setup asks.
+4. **Connect for install.** Wait for Setup to say it is listening. Move the stick to 2P and connect the Mini's cable to the PC with its switch ON. If Setup offers the one-time USB driver install, wait for it to finish before connecting the Mini.
+5. **Install.** Keep the cable at the PC and the stick in 2P while the Mini shows progress. Setup verifies that the live boot partitions match the backup before writing. At **DONE - UNPLUG**, unplug the Mini's cable, then move the stick back to the PC.
+6. **Verify.** Leave the stick at the PC while Setup checks the install receipt.
+7. **Play.** Put the stick in 2P and reconnect the Mini's cable to play. Start the Mini without the stick for the stock menu.
 
 ## Troubleshooting and restore
 

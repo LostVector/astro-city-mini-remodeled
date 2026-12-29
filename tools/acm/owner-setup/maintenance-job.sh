@@ -34,7 +34,7 @@ adapter_init || exit 10
 for part in $parts; do adapter_check "$(adapter_path "$part")" || exit 10; done
 plain "$maint/job" || exit 10
 action=${ACM_MAINT_ACTION:-$(bb cat "$maint/job")}
-case "$action" in dump|restore-C|restore-B|install-checkpoint|install-resume|owner-install|owner-restore|owner-restore-C|owner-restore-B|owner-update-C|owner-rollback-C|owner-center-C) ;; *) exit 10 ;; esac
+case "$action" in dump|restore-C|restore-B|install-checkpoint|install-resume|owner-backup|owner-install|owner-restore|owner-restore-C|owner-restore-B|owner-update-C|owner-rollback-C|owner-center-C) ;; *) exit 10 ;; esac
 case "$action" in
     owner-update-C|owner-rollback-C|owner-center-C) ;;
     *) [ ! -e "$maint/$action.log" ] || exit 11 ;;
@@ -59,6 +59,7 @@ b=$(adapter_size "$live_b")
 c=$(adapter_size "$live_c")
 pair=$((b+c))
 case "$action" in
+    owner-backup) budget=$((4*total + pair)) ;;
     dump) budget=$((4*total + 3*pair)) ;;
     restore-C|owner-restore-C) budget=$((total + 5*pair + 3*c)) ;;
     restore-B|owner-restore-B) budget=$((total + 5*pair + 3*b)) ;;
@@ -163,6 +164,16 @@ if [ "$action" = owner-update-C ] || [ "$action" = owner-rollback-C ] || [ "$act
     fi
     record_c nandc-verified "$next"
     record_c committed "$next"
+    exit 0
+fi
+
+if [ "$action" = owner-backup ]; then
+    progress_stage maint-verify
+    [ "$(digest "$live_b")" = "$factory_b" ] &&
+        [ "$(digest "$live_c")" = "$factory_c" ] || exit 12
+    backup_job=$install/factory-backup-session
+    [ ! -e "$backup_job" ] && bb mkdir "$backup_job" || exit 14
+    ACM_INSTALL_READONLY=1 bb sh "${ACM_INSTALL_SCRIPT:-/installer-init.sh}" "$images" "$backup_job" backup-only
     exit 0
 fi
 

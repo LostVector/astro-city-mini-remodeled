@@ -18,11 +18,12 @@ import ctypes
 from owner_boot import prepare_boot
 from owner_games import prepare_games, stage_games
 from owner_menu_art import install_menu_art
-from owner_payload import materialize
-from owner_splash import build as build_owner_splash
+from owner_payload import materialize, OWNER_CENTER_C
+from owner_splash import build as build_owner_splash, verify_backup
 from owner_workflow import (
-    INSTALL, check_inputs, clear_completed_reinstall, copy_stage, eligible_sticks, find_stick,
+    BACKUP_JOB, INSTALL, check_inputs, clear_completed_reinstall, copy_stage, eligible_sticks, find_stick,
     format_stick, installed_receipt, mark_factory_restored, prepare_reinstall, restored_receipt, set_job,
+    stage_backup_session, stage_verified_backup,
 )
 from setup_image import ROOT
 from wizard_preflight import BACKUP_PREFIX, KIT_RELEASE_URL, scan
@@ -105,6 +106,10 @@ class Setup:
         self.manifest = None
         self.archive = None
         self.action = "owner-install"
+        self.factory_backup = None
+        self.backup_planned = False
+        self.backup_stick = None
+        self.used_preverified_backup = False
         self.process = None
         self.owner_games = None
         self.transfer_started = False
@@ -244,6 +249,7 @@ class Setup:
 
     def welcome(self):
         if not self.busy:
+            self.action = "owner-install"
             self.show(0, "Set up your Astro City Mini",
                       "Allow about 10 minutes. Have a removable USB stick of 2 GB or more and the Mini's USB data cable ready. "
                       "For the Astro City Mini only (not the Mini V or Egret II Mini).")
@@ -257,9 +263,11 @@ class Setup:
     def preflight_result(self, result):
         self.rows, self.inputs = result
         ready = all(ok for ok, _ in self.rows.values())
+        self.backup_planned = (self.directory / "owner-build").is_dir() and not any(
+            (candidate / "pc-verified").is_file() for candidate in self.directory.glob(BACKUP_PREFIX + "*"))
         self.show(
             0, "Set up your Astro City Mini", "",
-            self.prepare_owner_games if ready else None,
+            self.begin_owner_setup if ready else None,
         )
         self.label(
             "For the Astro City Mini only (not the Mini V or Egret II Mini).\n"
@@ -284,12 +292,90 @@ class Setup:
             self.label(f"{'✓' if ok else '✕'}  {name} · {detail}", (1, 2),
                        "Good.TLabel" if ok else "Bad.TLabel")
 
+    def find_factory_backup(self):
+        for candidate in sorted(self.directory.glob(BACKUP_PREFIX + "*"), reverse=True):
+            try:
+                verify_backup(candidate)
+            except (OSError, ValueError):
+                continue
+            return candidate
+        return None
+
+    def begin_owner_setup(self):
+        if not (self.directory / "owner-build").is_dir():
+            self.prepare_owner_games()
+            return
+
+        def ready(archive):
+            self.factory_backup = archive
+            self.backup_planned = archive is None
+            if archive is None:
+                self.backup_usb()
+            else:
+                self.prepare_owner_games()
+
+        self.show(0, "Checking for a factory backup", "Keep the Mini unplugged from this PC.", locked=True)
+        self.progress()
+        self.work(lambda _: self.find_factory_backup(), ready, lambda error: self.error(
+            "The factory backup could not be checked", error, self.welcome, "Check again"))
+
+    def backup_usb(self):
+        self.action = "owner-backup"
+        self.selected.set("")
+        self.show(1, "Back up your Mini",
+                  "Keep the Mini unplugged. Connect the USB stick to this PC and select it. "
+                  "Setup will erase this stick once, then use it to copy and verify the factory backup.",
+                  back=self.welcome)
+        self.stick_list = ttk.Frame(self.body)
+        self.stick_list.pack(fill="x")
+        self.refresh_sticks(self.serial)
+
+    def confirm_backup(self):
+        stick = self.selected_stick()
+        volume = stick_root(stick)
+        if any(path.resolve().anchor.casefold() == volume.anchor.casefold()
+               for path in (*self.inputs, self.directory)):
+            self.error("Choose another stick", "Keep Setup and its inputs on the PC drive.", self.backup_usb)
+            return
+        prior = volume / BACKUP_JOB
+        if (prior / "journal").is_file() and (prior / "journal").read_text().splitlines()[-1:] == ["backup-verified"]:
+            self.chosen = stick["Identity"]
+            self.import_factory_backup(volume)
+            return
+        if installed_receipt(volume) or restored_receipt(volume):
+            self.error("Choose a spare stick", "This stick already has an installation or restore receipt.",
+                       self.backup_usb)
+            return
+        if not messagebox.askyesno("Erase this drive for the backup?",
+                                   f"{stick['Letter']}: {stick['Model']}. All files will be erased.", default="no"):
+            return
+        self.show(1, "Preparing the backup stick",
+                  "Leave the stick at this PC and keep the Mini unplugged.", locked=True)
+        self.progress()
+
+        def prepare(_):
+            _, _, manifest = self.make_inputs()
+            current = find_stick(stick["Identity"])
+            current_volume = stick_root(current)
+            if installed_receipt(current_volume) or restored_receipt(current_volume):
+                raise ValueError("The stick status changed. Select it again.")
+            formatted = format_stick(current)
+            stage_backup_session(stick_root(formatted))
+            return formatted["Identity"], manifest
+
+        def ready(result):
+            self.chosen, self.manifest = result
+            self.arm()
+
+        self.work(prepare, ready, lambda error: self.error(
+            "The backup stick could not be prepared", error, self.backup_usb, "Choose a stick"))
+
     def prepare_owner_games(self):
         self.owner_games = None
         if not (self.directory / "owner-build").is_dir():
             self.usb()
             return
-        self.show(0, "Preparing VF2 and Daytona for your Mini",
+        self.show(1 if self.backup_stick else 0, "Preparing VF2 and Daytona for your Mini",
                   "This takes about a minute on most PCs.", back=self.welcome)
         self.progress()
 
@@ -307,7 +393,7 @@ class Setup:
 
     def usb(self):
         self.action = "owner-install"
-        self.selected.set("")
+        self.selected.set(self.backup_stick or "")
         self.show(1, "Choose your USB stick",
                   "Use a removable USB stick of 2 GB or more. A fresh install erases the stick and uses up to 8 GiB.",
                   back=self.welcome)
@@ -354,7 +440,8 @@ class Setup:
         self.enable_stick_next()
 
     def enable_stick_next(self):
-        action = self.confirm_restore if self.action == "restore-choice" else self.confirm
+        action = {"restore-choice": self.confirm_restore, "owner-backup": self.confirm_backup}.get(
+            self.action, self.confirm)
         self.next.configure(state="normal" if self.selected.get() else "disabled", command=action)
 
     def selected_stick(self):
@@ -379,13 +466,21 @@ class Setup:
             return
         update = installed_receipt(volume)
         reinstall = restored_receipt(volume)
+        from_backup_session = stick["Identity"] == self.backup_stick
+        if self.factory_backup and (volume / BACKUP_JOB / "backup/SHA256SUMS").is_file():
+            from_backup_session = (volume / BACKUP_JOB / "backup/SHA256SUMS").read_bytes() == (
+                self.factory_backup / "SHA256SUMS").read_bytes()
+        prepared = from_backup_session and not update and not reinstall
         heading = ("Reinstall using this stick?" if reinstall else
-                   "Update this stick?" if update else "Erase this drive?")
+                   "Update this stick?" if update else
+                   "Install using the prepared backup stick?" if prepared else "Erase this drive?")
         text = f"{stick['Letter']}: {stick['Model']} · {stick['Size']/1024**3:.1f} GB"
         if reinstall:
             text += "\n\nSetup will keep your saves and previous backup and take a fresh factory backup."
         elif update:
             text += "\n\nKeep the saves and factory backup."
+        elif prepared:
+            text += "\n\nSetup will use the factory backup already saved on this PC."
         else:
             text += "\n\nAll files will be erased."
         if not messagebox.askyesno(heading, text, default="no"):
@@ -400,8 +495,7 @@ class Setup:
             stage.mkdir()
             owner_bundle = self.directory / "owner-build"
             local_boot = owner_bundle.is_dir()
-            backups = sorted(self.directory.glob(BACKUP_PREFIX + "*"))
-            backup = next((path for path in backups if (path / "pc-verified").is_file()), None)
+            backup = self.factory_backup
             if local_boot:
                 if self.owner_games is None:
                     raise ValueError("Prepare the game binaries before writing a stick.")
@@ -411,18 +505,30 @@ class Setup:
             check_inputs(*self.inputs, inputs / INSTALL, stage, local_boot=local_boot)
             if local_boot:
                 stage_games(self.owner_games, stage / "vf2/runtime")
+                install_menu_art(backup, stage / "vf2/stock/images")
+                assets = ROOT / "owner-assets"
+                splash = folder / "owner-splash"
+                base_c = stage / INSTALL / "target/nandc.img"
+                result = build_owner_splash(backup, self.inputs[0], assets, base_c, splash)
+                if result["nandc"] != OWNER_CENTER_C:
+                    raise ValueError("The owner boot screen does not match the supported release.")
+                (splash / "nandc.img").replace(base_c)
+                if not update:
+                    stage_verified_backup(backup, stage)
             current = find_stick(self.chosen)
             if update and not installed_receipt(stick_root(current)):
                 raise ValueError("The verified installation receipt is missing.")
             destination = stick_root(current)
             if reinstall:
                 prepare_reinstall(destination)
-            elif not update:
+            elif not update and not prepared:
                 if restored_receipt(destination) or installed_receipt(destination):
                     raise ValueError("The stick’s install status changed. Select it again before continuing.")
                 current = format_stick(current)
                 self.chosen = current["Identity"]
                 destination = stick_root(current)
+            if prepared and (installed_receipt(destination) or restored_receipt(destination)):
+                raise ValueError("The prepared stick status changed. Select it again.")
             copy_stage(stage, destination, update, reinstall=reinstall)
             if update:
                 clear_completed_reinstall(destination)
@@ -430,6 +536,7 @@ class Setup:
 
         def ready(result):
             self.manifest, backup = result
+            self.used_preverified_backup = backup is not None and (self.directory / "owner-build").is_dir()
             if update:
                 def updated():
                     self.done("Move the stick from this PC to the Mini’s 2P port to use the new release.",
@@ -492,14 +599,20 @@ class Setup:
                       "Approve the Windows administrator prompt. Leave the Mini unplugged until Setup is listening.", locked=True)
             self.progress()
         elif event == "listening":
-            self.show(2, "Connect the Mini", "")
+            self.show(2, "Connect for factory backup" if self.action == "owner-backup" else "Connect the Mini", "")
             self.label("1. Move the stick from this PC to the Mini’s 2P port. "
                        "If it’s already there, leave it in place.", (10, 12))
             self.label("2. With the Mini switch ON, plug the Mini’s cable into this PC. "
                        "If it’s already plugged in, unplug it and plug it back in.", (0, 12))
             self.label("Setup is listening and will continue automatically.", style="Step.TLabel")
         else:
-            self.show(2, ("Connecting for factory restore" if self.action.startswith("owner-restore") else "Sending the installer"),
+            if self.action == "owner-backup":
+                title = "Sending the backup tools"
+            elif self.action.startswith("owner-restore"):
+                title = "Connecting for factory restore"
+            else:
+                title = "Sending the installer"
+            self.show(2, title,
                       "Keep the Mini’s cable connected to this PC and the stick in the Mini’s 2P port.", locked=True)
             self.progress()
 
@@ -515,6 +628,14 @@ class Setup:
         self.error("Connection interrupted", summary, self.arm, "Reconnect")
 
     def installing(self):
+        if self.action == "owner-backup":
+            self.show(3, "Copying the factory backup",
+                      "Keep the Mini cable connected to this PC and the stick in 2P. "
+                      "When the Mini says BACKUP DONE - UNPLUG, unplug its cable to turn it off. "
+                      "Then move the stick from 2P back to this PC.", locked=True)
+            self.progress()
+            self.watch_receipt(self.serial)
+            return
         restoring = self.action.startswith("owner-restore")
         self.show(3, "Restoring factory settings" if restoring else "Installing on the Mini",
                   "The Mini’s screen shows the progress. When it says DONE - UNPLUG, unplug the Mini "
@@ -572,6 +693,9 @@ class Setup:
             self.error("The Mini stopped the job", reason + " Open the stick’s receipt folder.",
                        lambda: self.open_folder(volume / "vf2/maint"), "Open receipts")
             return
+        if self.action == "owner-backup":
+            self.import_factory_backup(volume)
+            return
         if self.action.startswith("owner-restore"):
             journal = volume / "vf2/maint/owner-restore.journal"
             if self.action == "owner-restore" and (
@@ -592,6 +716,20 @@ class Setup:
             self.error("The install receipt is incomplete", "Open the stick’s receipt folder and check its journal.",
                        lambda: self.open_folder(volume / "vf2/maint"), "Open receipts")
             return
+        if self.used_preverified_backup:
+            self.show(4, "Verifying installation", "Keep the stick at this PC and leave the Mini unplugged.",
+                      locked=True)
+            self.progress()
+
+            def finish(_):
+                if not installed_receipt(volume):
+                    raise ValueError("The verified install receipt is missing.")
+                clear_completed_reinstall(volume)
+
+            self.work(finish, lambda _: self.done(), lambda error: self.error(
+                "Setup could not finish the install receipt", error,
+                lambda: self.receipt(volume, outcome), "Retry"))
+            return
         try:
             clear_completed_reinstall(volume)
         except OSError as error:
@@ -602,6 +740,26 @@ class Setup:
             self.done("The Mini is already set up. Keep your original factory backup. " + PLAY_INSTRUCTIONS)
         else:
             self.save_backup(volume)
+
+    def import_factory_backup(self, volume):
+        archive = next_archive(self.directory)
+        self.show(4, "Verifying your factory backup",
+                  "Keep the stick at this PC and leave the Mini unplugged while Setup verifies all seven NAND images.",
+                  locked=True)
+        self.progress()
+
+        def copy(_):
+            checked_worker(["archive-maintenance-dump.py", volume / BACKUP_JOB / "backup", archive])
+
+        def saved(_):
+            self.factory_backup = archive
+            self.archive = archive
+            self.backup_stick = self.chosen
+            self.action = "owner-install"
+            self.prepare_owner_games()
+
+        self.work(copy, saved, lambda error: self.error("Backup could not be verified", error,
+                  lambda: self.import_factory_backup(volume), "Retry backup"))
 
     def add_menu_art(self, backup, finished):
         self.show(4, "Adding menu art",
