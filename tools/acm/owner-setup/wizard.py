@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import tkinter as tk
+import webbrowser
 from tkinter import messagebox, ttk
 from datetime import date
 import ctypes
@@ -23,7 +24,7 @@ from owner_workflow import (
     format_stick, installed_receipt, mark_factory_restored, prepare_reinstall, restored_receipt, set_job,
 )
 from setup_image import ROOT
-from wizard_preflight import BACKUP_PREFIX, scan
+from wizard_preflight import BACKUP_PREFIX, KIT_RELEASE_URL, scan
 
 
 STEPS = ("Preflight", "USB stick", "Connect", "Install", "Backup", "Done")
@@ -243,7 +244,8 @@ class Setup:
     def welcome(self):
         if not self.busy:
             self.show(0, "Set up your Astro City Mini",
-                      "Allow about 10 minutes. Have a removable USB stick of 2 GB or more and the Mini's USB data cable ready.")
+                      "Allow about 10 minutes. Have a removable USB stick of 2 GB or more and the Mini's USB data cable ready. "
+                      "For the Astro City Mini only (not the Mini V or Egret II Mini).")
             self.label(f"Checking {self.directory}")
             self.progress()
             def check(_):
@@ -254,21 +256,32 @@ class Setup:
     def preflight_result(self, result):
         self.rows, self.inputs = result
         ready = all(ok for ok, _ in self.rows.values())
-        self.show(0, "Set up your Astro City Mini",
-                  "You need a removable USB stick of 2 GB or more and the Mini's USB data cable. "
-                  "Put the ROM ZIPs for the sets below beside Setup. Non-merged, split, and merged sets work "
-                  "when all required files match. Daytona also needs epr-14869c.25.",
-                  self.prepare_owner_games if ready else None)
+        self.show(
+            0, "Set up your Astro City Mini", "",
+            self.prepare_owner_games if ready else None,
+        )
+        self.label(
+            "For the Astro City Mini only (not the Mini V or Egret II Mini).\n"
+            "A USB stick of 2 GB or more.\n"
+            "MAME 0.289 ROMs: vf2.zip, daytona.zip (+ model1io.zip if needed).",
+            (7, 7),
+        )
         if not ready:
-            self.label(f"Put the missing items here: {self.directory}", style="Bad.TLabel")
-        for name, (ok, detail) in self.rows.items():
-            self.label(f"{'✓' if ok else '✕'}  {name}  ·  {detail}", (2, 3),
-                       "Good.TLabel" if ok else "Bad.TLabel")
+            self.label("Put these files in the same folder as AstroCityMiniSetup.exe:", (3, 0))
+            self.label(str(self.directory), (0, 3))
         actions = ttk.Frame(self.body)
-        actions.pack(anchor="w", pady=10)
+        actions.pack(anchor="w", pady=(0, 3))
         ttk.Button(actions, text="Open folder", command=lambda: self.open_folder(self.directory)).pack(side="left")
         ttk.Button(actions, text="Check again", command=self.welcome).pack(side="left", padx=8)
         ttk.Button(actions, text="Restore factory", command=self.restore).pack(side="left")
+        if not self.rows.get("ACM-CFW kit", (True, ""))[0]:
+            ttk.Button(actions, text="Open download page",
+                       command=lambda: webbrowser.open(KIT_RELEASE_URL)).pack(side="left", padx=(8, 0))
+        if not ready:
+            self.label("Leave the ZIPs zipped. Don't extract them.", (0, 3))
+        for name, (ok, detail) in self.rows.items():
+            self.label(f"{'✓' if ok else '✕'}  {name} · {detail}", (1, 2),
+                       "Good.TLabel" if ok else "Bad.TLabel")
 
     def prepare_owner_games(self):
         self.owner_games = None

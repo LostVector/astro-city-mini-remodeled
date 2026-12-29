@@ -2,7 +2,7 @@
   "loader": "bf25123:src/host/romset.cpp",
   "requirements": {
     "vf2": {
-      "label": "Virtua Fighter 2 (vf2, Version 2.1)",
+      "label": "Virtua Fighter 2 (vf2.zip, Version 2.1)",
       "program": [
         "epr-18385.12",
         "epr-18386.13",
@@ -11,12 +11,13 @@
       ]
     },
     "daytona": {
-      "label": "Daytona USA (daytona, Revision A)",
+      "label": "Daytona USA (daytona.zip, Revision A)",
       "program": [
         "epr-16722a.12",
         "epr-16723a.13"
       ],
-      "io": "epr-14869c.25"
+      "io": "epr-14869c.25",
+      "io_device": "model1io"
     }
   },
   "sets": {
@@ -450,5 +451,7 @@
         "sha256": "db7f76d2406c04a5708d775007b120a76a4c9e93c4655c8e54d9aad0a966ded4"
       }
     ]
-  }
+  },
+  "target_romset": "MAME 0.289",
+  "verified_against": "MAME 0.287 listxml + 0.289 source ROM definitions identical"
 }

@@ -22,7 +22,7 @@ class TestROMPool(unittest.TestCase):
              "sha256": hashlib.sha256(data).hexdigest()}
             for name, data in self.members.items()
         ]
-        self.requirement = {"program": ["program-a.bin", "program-b.bin"], "io": "epr-14869c.25"}
+        self.requirement = {"program": ["program-a.bin", "program-b.bin"], "io": "epr-14869c.25", "io_device": "model1io"}
 
     def zip(self, name, members):
         path = self.root / name
@@ -57,9 +57,15 @@ class TestROMPool(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"another revision \(3 of 5 files match\)"):
             self.normalize([self.zip("revision.zip", wrong)])
 
+    def test_daytona_split_with_model1io_device(self):
+        io = self.requirement["io"]
+        game = self.zip("daytona.zip", {k: v for k, v in self.members.items() if k != io})
+        device = self.zip("model1io.zip", {io: self.members[io], "epr-14869b.25": b"older option"})
+        self.assertEqual(self.normalize([game, device]), 2)
+
     def test_missing_io(self):
         partial = {k: v for k, v in self.members.items() if k != self.requirement["io"]}
-        with self.assertRaisesRegex(ValueError, r"Missing I/O board ROM epr-14869c\.25"):
+        with self.assertRaisesRegex(ValueError, r"Missing epr-14869c\.25 from MAME's model1io device. Add model1io\.zip"):
             self.normalize([self.zip("daytona.zip", partial)])
 
     def test_corrupt_member_and_valid_duplicate(self):
