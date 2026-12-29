@@ -69,7 +69,6 @@ lock="$st/clock.lock"
 job=
 game_status=
 game_pid=
-art_pid=
 exit_signal=0
 exit_cause=startup-failure
 watch_rc=0
@@ -181,10 +180,6 @@ cleanup() {
         game_status=0
         wait "$game" 2>/dev/null || game_status=$?
     fi
-    if [ -n "$art_pid" ]; then
-        kill -TERM "$art_pid" 2>/dev/null || :
-        wait "$art_pid" 2>/dev/null || :
-    fi
     if [ -n "$de_guard" ]; then
         kill -TERM "$de_guard" 2>/dev/null || :
         wait "$de_guard" || :
@@ -227,13 +222,6 @@ cleanup() {
         done
         "$base/lcd-guardian" verify || cleanup_failure lcd-verify "$?"
         "$base/mbus-guardian" verify || cleanup_failure mbus-verify "$?"
-    fi
-    if [ -n "$job" ]; then
-        if [ -f "$job/title-match" ]; then
-            overlay_finish_title || echo "$overlay_name menu art: scanout did not qualify" >&2
-        fi
-        "$bb" rm -f "$job/title-match" "$job/title.ppm" "$job/new.png" "$job/detail.png" \
-            "$job/title-input-ready" "$job/title-input-stop"
     fi
     temperature=unknown
     if [ -n "$job" ]; then
@@ -317,7 +305,6 @@ trap 'cleanup "$@"' EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
-
 
 "$base/mbus-guardian" verify
 if ! overlay_usb_close_interrupted_write; then
@@ -462,11 +449,6 @@ fi
 game=$!
 game_pid=$game
 printf '%s\n' "$game" > "$job/pid"
-if [ "${ACM_LCD_RETRY:-0}:${ACM_DE_RETRY:-0}:${ACM_RESUME_SLOT:-}" = 0:0: ] &&
-        [ -s "/mnt/vf2/vf2/menu-art/$overlay_name.sha256" ]; then
-    overlay_sample_title &
-    art_pid=$!
-fi
 if { [ "$overlay_name" = VF2 ] && [ "$interval" = 0 ]; } || [ -n "$daytona_lcd" ]; then
     "$base/lcd-guardian" on-session "$game" "$job/lease" "$job/lcd.log" \
         "$job/lcd.request" "$job/lcd.ready" &

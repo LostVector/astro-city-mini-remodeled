@@ -251,22 +251,17 @@ def detail_block(
     return halo
 
 
-def title_card_image(size: tuple[int, int], font: Path, label: str) -> Image.Image:
+def title_card(path: Path, size: tuple[int, int], font: Path) -> None:
     width, height = size
     canvas = Image.new("RGBA", size, TRANSPARENT)
     cap = max(18, min(30, round(height * 0.1)))
-    body = ink(label, font, cap, PAPER)
+    body = ink(LABEL, font, cap, PAPER)
     # Leave room for the halo on both sides.
     while cap > 12 and body.width + 28 > width * 0.94:
         cap -= 1
-        body = ink(label, font, cap, PAPER)
+        body = ink(LABEL, font, cap, PAPER)
     left = max(14, (width - body.width) // 2)
-    glow_text(canvas, label, font, cap, left, max(12, (height - cap) // 2))
-    return canvas
-
-
-def title_card(path: Path, size: tuple[int, int], font: Path) -> None:
-    canvas = title_card_image(size, font, LABEL)
+    glow_text(canvas, LABEL, font, cap, left, max(12, (height - cap) // 2))
     path.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(path, "PNG")
 

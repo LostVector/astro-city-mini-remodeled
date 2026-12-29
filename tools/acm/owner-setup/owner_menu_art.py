@@ -85,7 +85,7 @@ def controls(reference, font, racing):
     return canvas
 
 
-def render_menu_art(backup, output, *, placeholders=True):
+def render_menu_art(backup, output):
     from dissect.extfs import ExtFS
 
     verify_backup(backup)
@@ -118,31 +118,32 @@ def render_menu_art(backup, output, *, placeholders=True):
                     fallback,
                 )
                 detail.save(directory / f"game_details_low_{number:03}.png")
-            if placeholders:
-                render["title_card_image"]((362, 282), font, title).save(output / f"new_game_{number:03}.png")
-                card = render["title_card_image"]((414, 306), font, title)
-                for view in range(1, 4):
-                    card.save(output / f"game_details_hi_{number:03}_{view}.png")
 
 
-def install_menu_art(backup, folder):
-    """Replace recognized text/control placeholders and preserve owner art."""
-    manifest = json.loads((ROOT / "menu-art-placeholders.json").read_text(encoding="utf-8"))
-    journal = folder.parent.parent / "menu-art"
-    journal.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix="acm-menu-art-") as scratch:
+def install_menu_art(backup, folder, *, cards=None):
+    """Install verified screenshots and owner-derived art over known placeholders."""
+    placeholders = json.loads((ROOT / "menu-art-placeholders.json").read_text(encoding="utf-8"))
+    pins = json.loads((ROOT / "menu-art-screenshot-pins.json").read_text(encoding="utf-8"))
+    cards = ROOT / "gameplay-cards" if cards is None else cards
+    with TemporaryDirectory(prefix="acm-menu-art-") as scratch, TemporaryDirectory(
+        prefix=".menu-art-", dir=folder.parent.parent
+    ) as pending_directory:
         stage = Path(scratch)
+        for name, expected in pins.items():
+            content = (cards / name).read_bytes()
+            if sha256(content).hexdigest() != expected:
+                raise ValueError(f"The packaged menu screenshot failed verification: {name}")
+            (stage / name).write_bytes(content)
         render_menu_art(backup, stage)
         for source in sorted(stage.rglob("*.png")):
             relative = source.relative_to(stage)
             target = folder / relative
             digest = sha256(source.read_bytes()).hexdigest()
             before = sha256(target.read_bytes()).hexdigest() if target.is_file() else None
-            if before == digest or (before is not None and before not in manifest.get(relative.as_posix(), [])):
+            if before == digest or (before is not None and before not in placeholders.get(relative.as_posix(), [])):
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
-            pending = journal / (relative.as_posix().replace("/", "-") + ".art-new")
-            pending.unlink(missing_ok=True)
+            pending = Path(pending_directory) / "image.png"
             with pending.open("xb") as stream:
                 stream.write(source.read_bytes())
                 stream.flush()
@@ -158,23 +159,3 @@ def install_menu_art(backup, folder):
                     raise ValueError(f"Could not verify the generated menu image: {relative}")
             finally:
                 pending.unlink(missing_ok=True)
-
-        for index, game in enumerate(("VF2", "DAYTONA"), start=50):
-            name = f"{index:03}"
-            cards = [f"new_game_{name}.png"]
-            cards += [f"game_details_hi_{name}_{view}.png" for view in range(1, 4)]
-            entries = []
-            for card in cards:
-                target = folder / card
-                digest = sha256((stage / card).read_bytes()).hexdigest()
-                if target.is_file() and sha256(target.read_bytes()).hexdigest() == digest:
-                    entries.append(f"{digest}  {card}\n")
-            if entries:
-                manifest = journal / f"{game}.sha256"
-                with TemporaryDirectory(dir=journal) as scratch_manifest:
-                    pending = Path(scratch_manifest) / manifest.name
-                    with pending.open("w", encoding="ascii", newline="\n") as stream:
-                        stream.writelines(entries)
-                        stream.flush()
-                        os.fsync(stream.fileno())
-                    pending.replace(manifest)
