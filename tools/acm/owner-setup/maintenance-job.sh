@@ -175,7 +175,20 @@ if [ "$action" = owner-install ]; then
         if [ ! -e "$install/journal" ]; then printf 'already-installed\n' >"$install/journal"; fi
         exit 0
     fi
-    [ "$current_b" = "$factory_b" ] && [ "$current_c" = "$factory_c" ] || exit 12
+    if [ "$current_b" != "$factory_b" ] || [ "$current_c" != "$factory_c" ]; then
+        # Unknown factory state is read-only. Report no partition contents.
+        fingerprint=$maint/firmware-fingerprint.txt
+        pending=$fingerprint.setup-new
+        (set -C; : >"$pending") || exit 12
+        for part in $parts; do
+            path=$(adapter_path "$part") &&
+                size=$(adapter_size "$path") &&
+                hash=$(digest "$path") &&
+                printf '%s %s %s\n' "$part" "$size" "$hash" >>"$pending" || exit 12
+        done
+        bb sync && bb mv -f "$pending" "$fingerprint" && bb sync || exit 12
+        exit 12
+    fi
     plain "$install/allowed-pairs" &&
         allowed=$(digest "$install/allowed-pairs") || exit 12
     { [ "$allowed" = "$owner_pairs" ] || [ "$allowed" = "${owner_splash_pairs:-}" ] || [ "$allowed" = "${owner_center_pairs:-}" ]; } || exit 12

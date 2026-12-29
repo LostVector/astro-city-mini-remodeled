@@ -1,15 +1,93 @@
 """Preflight and run the single reviewed kit RAM FEL session."""
 import argparse
+import base64
+import hashlib
 from datetime import datetime
 import json
 from pathlib import Path
 import subprocess
+import sys
 import time
 
 from prepare_kit_inputs import EXPECTED
 
 
 DEVICE = r"USB\VID_1F3A&PID_EFE8"
+
+
+DRIVER_SHA = "7d129f9efefc97e3d703ade9c34885a7aa878c3c5833da7094f77042cfea62d5"
+DRIVER_PROMPT = "DRIVER CONSENT REQUIRED"
+DRIVER_BEGIN = "DRIVER INSTALL START"
+DRIVER_END = "DRIVER INSTALL END"
+SUPPORTED_SERVICES = {"winusb", "libusbk"}
+
+
+def find_fel_driver():
+    # InstanceId includes a backslash immediately after the VID/PID.
+    script = r"""
+$ErrorActionPreference = 'Stop'
+$rows = @(Get-PnpDevice -PresentOnly | Where-Object {
+    $_.InstanceId.StartsWith('USB\VID_1F3A&PID_EFE8\', [StringComparison]::OrdinalIgnoreCase)
+} | ForEach-Object {
+    $service = Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName DEVPKEY_Device_Service -ErrorAction SilentlyContinue
+    @{id = $_.InstanceId; service = [string]$service.Data; status = $_.Status}
+})
+ConvertTo-Json -InputObject $rows -Compress
+"""
+    response = subprocess.check_output(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+        text=True, errors="replace", timeout=20)
+    devices = json.loads(response)
+    if len(devices) != 1:
+        raise ValueError("Connect exactly one Astro City Mini in FEL mode.")
+    return devices[0]
+
+
+def driver_ready(device):
+    return device["status"] == "OK" and device["service"].lower() in SUPPORTED_SERVICES
+
+
+def ensure_driver(receipt, log, consent):
+    device = find_fel_driver()
+    if driver_ready(device):
+        return
+    if sys.platform == "win32" and sys.getwindowsversion().platform_version[0] < 10:
+        raise ValueError("The bundled WinUSB installer requires Windows 10 or later.")
+    executable = Path(__file__).resolve().parent / "driver" / "wdi-simple.exe"
+    if not consent or not executable.is_file():
+        raise ValueError("The USB driver is missing. Use Setup with the driver helper bundled.")
+    if hashlib.sha256(executable.read_bytes()).hexdigest() != DRIVER_SHA:
+        raise ValueError("USB driver helper failed verification.")
+    log(DRIVER_PROMPT)
+    if sys.stdin.readline().strip() != "install":
+        raise ValueError("The one-time USB driver install was declined.")
+    current = find_fel_driver()
+    if current["id"] != device["id"]:
+        raise ValueError("The connected FEL device changed before driver installation.")
+    if driver_ready(current):
+        return
+    log(DRIVER_BEGIN)
+    try:
+        destination = receipt.parent / "fel-winusb"
+        arguments = subprocess.list2cmdline([
+            "--vid", "0x1F3A", "--pid", "0xEFE8", "--type", "0",
+            "--name", "Astro City Mini FEL", "--inf", "acm-fel-winusb.inf",
+            "--dest", str(destination), "--timeout", "30000",
+        ])
+        quote = lambda value: "'" + value.replace("'", "''") + "'"
+        elevation = ("$ErrorActionPreference='Stop'; "
+                     f"$child=Start-Process -FilePath {quote(str(executable))} "
+                     f"-ArgumentList {quote(arguments)} -Verb RunAs -WindowStyle Hidden -Wait -PassThru; "
+                     "exit $child.ExitCode")
+        encoded = base64.b64encode(elevation.encode("utf-16-le")).decode("ascii")
+        subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
+                       check=True)
+        installed = find_fel_driver()
+        if installed["id"] != device["id"] or not driver_ready(installed):
+            raise ValueError("Windows did not bind a compatible driver to the same FEL device.")
+        log(f"USB driver verified: {installed['service']}")
+    finally:
+        log(DRIVER_END)
 
 
 def wait_for_device(present, child, launch, log):
@@ -27,6 +105,7 @@ def main():
     parser.add_argument("receipt", type=Path)
     parser.add_argument("--run", action="store_true", help="start FEL after explicit approval")
     parser.add_argument("--mock", action="store_true", help="replay verified commands without USB")
+    parser.add_argument("--driver-consent", action="store_true", help="request consent over stdin if needed")
     args = parser.parse_args()
     if args.run and args.mock:
         parser.error("select either --run or --mock")
@@ -97,6 +176,7 @@ def main():
                         child.terminate()
                         child.wait(timeout=5)
                     log(f"Handshake helper rc={child.returncode}")
+            ensure_driver(args.receipt, log, args.driver_consent)
             version = command([commands[0][0], "ver"])
             if "AWUSBFEX soc=00001667(A33)" not in version:
                 raise ValueError("unexpected FEL BootROM version")

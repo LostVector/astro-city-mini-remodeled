@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$Output,
-    [Parameter(Mandatory)][string]$ArmAssets
+    [Parameter(Mandatory)][string]$ArmAssets,
+    [Parameter(Mandatory)][string]$DriverAssets
 )
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -38,6 +39,23 @@ foreach ($name in ($sources.Keys | Sort-Object)) {
     $data += @('--add-data', "$file;licenses/busybox-source")
 }
 $data += @('--add-data', "$root/Inter-OFL.txt;licenses", '--add-data', "$root/../generate-tgp.py;.")
+$driver = (Resolve-Path -LiteralPath $DriverAssets).Path
+$driverPins = @{
+    'wdi-simple.exe' = '7d129f9efefc97e3d703ade9c34885a7aa878c3c5833da7094f77042cfea62d5'
+    'libwdi-v1.5.1.tar.gz' = 'f6aa3b2af7fe35c81be713072058c9c0b5601e275b9d415a05962faacd35c21f'
+}
+foreach ($name in $driverPins.Keys) {
+    if ((Get-FileHash -LiteralPath "$driver/$name").Hash -ne $driverPins[$name]) {
+        throw "Driver source or binary failed verification: $name"
+    }
+}
+$data += @('--add-data', "$driver/wdi-simple.exe;driver")
+foreach ($name in @('libwdi-v1.5.1.tar.gz', 'COPYING', 'COPYING-LGPL')) {
+    $data += @('--add-data', "$driver/$name;licenses/libwdi")
+}
+foreach ($name in @('libwdi-inbox-winusb.patch', 'build-libwdi.sh')) {
+    $data += @('--add-data', "$root/$name;licenses/libwdi")
+}
 $env:PYTHONHASHSEED = '0'
 $env:SOURCE_DATE_EPOCH = '1798358400'
 $options = @('--noconfirm', '--onedir', '--name', 'AstroCityMiniSetup',

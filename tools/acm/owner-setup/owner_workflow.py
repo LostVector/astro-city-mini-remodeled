@@ -165,6 +165,7 @@ def prepare_reinstall(volume):
         "owner-splash", "owner-update-C.log", "owner-update-C.journal",
         "owner-rollback-C.log", "owner-rollback-C.journal",
         "owner-centered", "owner-center-C.log", "owner-center-C.journal",
+        "firmware-fingerprint.txt", "firmware-fingerprint.txt.setup-new",
     )
     if journal.exists() or any((maint / name).exists() for name in receipts):
         # Preserve the old backup and receipts in a separate on-stick folder.

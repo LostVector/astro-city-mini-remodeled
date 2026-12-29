@@ -1,0 +1,120 @@
+diff --git a/configure.ac b/configure.ac
+index 2ca98f2..811a508 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -58,3 +57,0 @@ fi
+-if test "x$USER_DIR" == "x" -a "x$WDK_DIR" == "x" -a "x$LIBUSB0_DIR" == "x" -a "x$LIBUSBK_DIR" == "x"; then
+-	AC_MSG_ERROR([One of --with-wdkdir, --with-libusb0, --with-libusbk or --with-userdir options MUST be provided.])
+-fi
+diff --git a/libwdi/embedder.c b/libwdi/embedder.c
+index ba65b3e..ebc7263 100644
+--- a/libwdi/embedder.c
++++ b/libwdi/embedder.c
+@@ -408 +408 @@ main (int argc, char *argv[])
+-		if ( (NATIVE_STAT(fullpath, &stbuf) == 0) && ((ltm = localtime(&stbuf.st_ctime)) != NULL) ) {
++		if ( (NATIVE_STAT(fullpath, &stbuf) == 0) && ((ltm = localtime(&stbuf.st_mtime)) != NULL) ) {
+@@ -413 +413,2 @@ main (int argc, char *argv[])
+-		file_time[i] = (int64_t)stbuf.st_ctime;
++		const char* epoch = getenv("SOURCE_DATE_EPOCH");
++        file_time[i] = epoch ? strtoll(epoch, NULL, 10) : (int64_t)stbuf.st_mtime;
+diff --git a/libwdi/embedder.h b/libwdi/embedder.h
+index 0313130..3456d0d 100644
+--- a/libwdi/embedder.h
++++ b/libwdi/embedder.h
+@@ -26,4 +25,0 @@
+-#if !defined(WDK_DIR) && !defined(LIBUSB0_DIR) && !defined(USER_DIR) && !defined(LIBUSBK_DIR)
+-#error at least one of WDK_DIR, LIBUSB0_DIR, LIBUSBK_DIR or USER_DIR must be defined - check your config.h
+-#endif
+-
+diff --git a/libwdi/libwdi.c b/libwdi/libwdi.c
+index 1501b45..0d27943 100644
+--- a/libwdi/libwdi.c
++++ b/libwdi/libwdi.c
+@@ -726,5 +726 @@ BOOL LIBWDI_API wdi_is_driver_supported(int driver_type, VS_FIXEDFILEINFO* drive
+-#if defined(WDK_DIR)
+-		return TRUE;
+-#else
+-		return FALSE;
+-#endif
++		return TRUE; // Setup supports Windows 10 and later with inbox WinUSB.
+diff --git a/libwdi/winusb.cat.in b/libwdi/winusb.cat.in
+index 9604596..304c4bd 100644
+--- a/libwdi/winusb.cat.in
++++ b/libwdi/winusb.cat.in
+@@ -1,5 +1 @@
+-# List of the binaries referenced by the WinUSB inf
+-# These are used to generate and self-sign a .cat file
+-
+-WdfCoInstaller#WDF_VERSION#.dll
+-winusbcoinstaller2.dll
+\ No newline at end of file
++# The catalog covers the INF; WinUSB comes from Windows.
+diff --git a/libwdi/winusb.inf.in b/libwdi/winusb.inf.in
+index 0c0774e..5197069 100644
+--- a/libwdi/winusb.inf.in
++++ b/libwdi/winusb.inf.in
+@@ -16,8 +16 @@ CatalogFile = #CAT_FILENAME#
+-DriverVer   = #DRIVER_DATE#, #DRIVER_VERSION#
+-
+-[ClassInstall32]
+-Addreg = WinUSBDeviceClassReg
+-
+-[WinUSBDeviceClassReg]
+-HKR,,,0,"Universal Serial Bus devices"
+-HKR,,Icon,,-20
++DriverVer   = #DRIVER_DATE#, 1.0.0.0
+@@ -42,15 +35,2 @@ Needs   = WINUSB.NT
+-Include    = winusb.inf
+-AddService = WinUSB,0x00000002,WinUSB_ServiceInstall
+-
+-[WinUSB_ServiceInstall]
+-DisplayName   = "WinUSB - Kernel Driver #DRIVER_DATE# #DRIVER_VERSION#"
+-ServiceType   = 1
+-StartType     = 3
+-ErrorControl  = 1
+-ServiceBinary = %12%\WinUSB.sys
+-
+-[USB_Install.Wdf]
+-KmdfService = WINUSB, WinUsb_Install
+-
+-[WinUSB_Install]
+-KmdfLibraryVersion = #KMDF_VERSION#
++Include = winusb.inf
++Needs   = WINUSB.NT.Services
+@@ -66,35 +45,0 @@ HKR,,DeviceInterfaceGUIDs,0x10000,%DeviceGUID%
+-
+-[USB_Install.NTx86.CoInstallers]
+-AddReg    = CoInstallers_AddReg
+-CopyFiles = CoInstallers_CopyFiles
+-
+-[USB_Install.NTamd64.CoInstallers]
+-AddReg    = CoInstallers_AddReg
+-CopyFiles = CoInstallers_CopyFiles
+-
+-[USB_Install.NTarm64.CoInstallers]
+-;
+-
+-[CoInstallers_AddReg]
+-HKR,,CoInstallers32,0x00010000,"WdfCoInstaller#WDF_VERSION#.dll,WdfCoInstaller","WinUSBCoInstaller2.dll"
+-
+-[CoInstallers_CopyFiles]
+-WinUSBCoInstaller2.dll
+-WdfCoInstaller#WDF_VERSION#.dll
+-
+-[DestinationDirs]
+-CoInstallers_CopyFiles = 11
+-
+-[SourceDisksNames]
+-1 = %SourceName%
+-
+-[SourceDisksFiles.x86]
+-WinUSBCoInstaller2.dll = 1,x86
+-WdfCoInstaller#WDF_VERSION#.dll = 1,x86
+-
+-[SourceDisksFiles.amd64]
+-WinUSBCoInstaller2.dll = 1,amd64
+-WdfCoInstaller#WDF_VERSION#.dll = 1,amd64
+-
+-[SourceDisksFiles.arm64]
+-;
+\ No newline at end of file

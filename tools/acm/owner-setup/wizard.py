@@ -3,6 +3,7 @@ import hashlib
 import os
 from pathlib import Path
 import queue
+import re
 import runpy
 import subprocess
 import sys
@@ -428,12 +429,16 @@ class Setup:
 
         def transfer(notify):
             receipt = Path(tempfile.mkdtemp(prefix="fel-", dir=self.cache)) / "receipt.txt"
-            with subprocess.Popen(backend(["run-kit-arm.py", self.manifest, receipt, "--run"]),
-                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as child:
+            with subprocess.Popen(backend(["run-kit-arm.py", self.manifest, receipt, "--run", "--driver-consent"]),
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as child:
                 self.process = child
                 for line in child.stdout:
                     if " LISTENING PID " in line:
                         notify("listening")
+                    if " DRIVER CONSENT REQUIRED" in line:
+                        notify("driver-consent")
+                    if " DRIVER INSTALL START" in line:
+                        notify("driver-install")
                     if " TRANSFER START " in line:
                         self.transfer_started = True
                         notify("transfer")
@@ -444,7 +449,20 @@ class Setup:
         self.work(transfer, lambda _: self.installing(), self.fel_failed, self.fel_event)
 
     def fel_event(self, event):
-        if event == "listening":
+        if event == "driver-consent":
+            approved = messagebox.askyesno(
+                "Install the USB driver",
+                "Install WinUSB for the Astro City Mini in FEL mode? "
+                "This is a one-time Windows change and needs administrator permission.",
+                default="no")
+            if self.process is not None and self.process.stdin is not None:
+                self.process.stdin.write("install\n" if approved else "decline\n")
+                self.process.stdin.flush()
+        elif event == "driver-install":
+            self.show(2, "Installing the USB driver",
+                      "Approve the Windows administrator prompt and leave the Mini connected.", locked=True)
+            self.progress()
+        elif event == "listening":
             self.show(2, "Connect the Mini", "")
             self.label("1. Move the stick from this PC to the Mini’s 2P port. "
                        "If it’s already there, leave it in place.", (10, 12))
@@ -506,6 +524,20 @@ class Setup:
     def receipt(self, volume, outcome):
         self.transfer_started = False
         if outcome != "exit=0":
+            if outcome == "exit=12" and self.action == "owner-install":
+                fingerprint = volume / "vf2/maint/firmware-fingerprint.txt"
+                if fingerprint.is_file() and fingerprint.stat().st_size <= 1024:
+                    rows = fingerprint.read_bytes().splitlines()
+                    pattern = rb"nand[a-g] [1-9][0-9]* [0-9a-f]{64}"
+                    if (len(rows) == 7 and all(re.fullmatch(pattern, row) for row in rows)
+                            and [row[4] for row in rows] == list(b"abcdefg")):
+                        report = Path(tempfile.mkdtemp(prefix="firmware-", dir=self.cache))
+                        (report / fingerprint.name).write_bytes(b"\n".join(rows) + b"\n")
+                        self.error("Unsupported factory firmware",
+                                   "Setup stopped before writing NAND. Send us the firmware fingerprint "
+                                   "to help identify this version. It contains only partition sizes and hashes.",
+                                   lambda: self.open_folder(report), "Open firmware fingerprint")
+                        return
             reason = ("The Mini’s boot partitions did not match a supported pair." if outcome == "exit=12"
                       else f"The Mini ended the job with code {outcome[5:]}.")
             self.error("The Mini stopped the job", reason + " Open the stick’s receipt folder.",
