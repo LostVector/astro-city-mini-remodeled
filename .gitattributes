@@ -6,3 +6,4 @@ tools/acm/usb-boot/vf2-supervisor text eol=lf
 tools/acm/usb-boot/stock/hooks/* text eol=lf
 tools/acm/usb-boot.env text eol=lf
 tools/acm/Dockerfile text eol=lf
+tools/acm/usb-boot/diag/* text eol=lf
