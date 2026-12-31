@@ -1,0 +1,54 @@
+#!/bin/sh
+# Copy to vf2/runtime/kit-dural-once on the stick (the accepted supervisor's
+# one-shot slot) and create vf2/diag. Delete both after the session.
+# Temporary one-shot: copy the stock menu's framebuffer to the stick.
+# Runs from the supervisor's one-shot slot before the menu starts, returns
+# at once, and captures in the background while astromenu is on screen.
+# Remove this file from vf2/runtime after the capture session.
+rt=${ACM_OVERLAY_RUNTIME:-/usr/astro/vf2}
+stick=${ACM_DIAG_STICK:-/mnt/vf2}
+out=$stick/vf2/diag
+[ -d "$out" ] || exit 0
+. "$rt/overlay-games.sh"
+
+capture() {
+    n=$1
+    raw=/tmp/vf2-menu-capture-$n.fb
+    info=/tmp/vf2-menu-capture-$n.txt
+    {
+        printf 'capture=%s uptime=%s\n' "$n" "$(cut -d' ' -f1 /proc/uptime)"
+        printf 'astromenu=%s\n' "$(pidof astromenu)"
+        for f in virtual_size stride bits_per_pixel mode rotate; do
+            printf '%s=%s\n' "$f" "$(cat /sys/class/graphics/fb0/$f 2>/dev/null)"
+        done
+        [ -x "$rt/kit-display-receipt" ] && "$rt/kit-display-receipt"
+    } >"$info" 2>&1
+    cat /dev/fb0 >"$raw" 2>>"$info"
+    for attempt in 1 2 3 4 5 6 7 8 9 10; do
+        if overlay_usb_write menu-capture cp "$raw" "$info" "$out/"; then
+            rm -f "$raw" "$info"
+            return 0
+        fi
+        sleep 1
+    done
+    return 1
+}
+
+(
+    waited=0
+    while ! pidof astromenu >/dev/null; do
+        [ "$waited" -ge 120 ] && exit 0
+        sleep 1
+        waited=$((waited + 1))
+    done
+    elapsed=0
+    n=1
+    for at in 12 20 30 45; do
+        sleep $((at - elapsed))
+        elapsed=$at
+        pidof astromenu >/dev/null || continue
+        capture "$n"
+        n=$((n + 1))
+    done
+) </dev/null >/dev/null 2>&1 &
+exit 0
