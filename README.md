@@ -102,11 +102,10 @@ upstream project: [play it in a browser](https://vf2-recomp.pages.dev/),
 The recompiler (`src/rec`) finds the i960 program's code with an address map (`src/rec/vf2_map.cpp`: where the
 functions start and where the indirect jumps lead, no bytes from the ROM), made from coverage runs, and turns it
 into native code with SLJIT as the game starts. Around it, code from MAME runs the rest of the Model 2A board: the
-TGP, the geometrizer and polygon renderer, the tile chip and the sound board's 68000 and SCSP. On the PC, the SDL 3
-host composites the picture, scales and shapes it, and fills in the frames between the arcade's for smooth motion.
+TGP, the geometrizer and polygon renderer, the tile chip and the sound board's 68000 and SCSP.
 
 On the Mini, the same recompiled program and board code run on its ARM processor, with a small frontend of its
-own in place of the SDL 3 host, and the 3D drawn on the Mini's Mali-400 GPU with OpenGL ES 2.0. Details:
+own in place of the PC version's SDL 3 window, and the 3D drawn on the Mini's Mali-400 GPU with OpenGL ES 2.0. Details:
 [tools/acm](tools/acm/README.md).
 
 ## How it's made
