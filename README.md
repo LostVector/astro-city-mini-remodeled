@@ -19,8 +19,8 @@ own menu from a USB stick, and run on its screen, controls and speaker with no P
 </p>
 
 <p align="center">
-  <img src="docs/acm/cabinet-framebuffer.png" alt="Virtua Fighter 2's attract mode, captured from the Astro City Mini's own screen" width="560">
-  <br><sub>Virtua Fighter 2 running on the Mini, captured from its screen</sub>
+  <img src="docs/acm/stock-menu.png" alt="The Astro City Mini's own menu with Virtua Fighter 2 selected and Daytona USA below it" width="640">
+  <br><sub>The Mini's own menu, with Virtua Fighter 2 and Daytona USA added. Captured from the Mini's screen.</sub>
 </p>
 
 > [!IMPORTANT]
@@ -53,6 +53,11 @@ own menu from a USB stick, and run on its screen, controls and speaker with no P
 - **You can pause and save.** Press **Coin + Start** together for a pause menu: Continue, Save Game, Load Game,
   Restart or Return to Menu. Saves go to the stick, and the Mini's own menu offers them as save slots.
   **Coin + Z** and **Coin + C** change the volume.
+
+<p align="center">
+  <img src="docs/acm/cabinet-framebuffer.png" alt="Virtua Fighter 2's attract mode, captured from the Astro City Mini's own screen" width="560">
+  <br><sub>Virtua Fighter 2 running on the Mini, captured from its screen</sub>
+</p>
 
 <p align="center">
   <img src="docs/acm/vf2-cards.png" alt="Virtua Fighter 2 menu artwork: title, a fight and the player select" width="800">
