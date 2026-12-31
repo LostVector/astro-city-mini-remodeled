@@ -115,7 +115,7 @@ class Setup:
         self.transfer_started = False
         self.connect_only = False
         self.polling = False
-        self.root.title("Astro City Mini Setup")
+        self.root.title("Astro City Mini - Remodeled Setup")
         width, height = window_size(root)
         self.root.geometry(f"{width}x{height}")
         self.root.minsize(min(530, width), min(400, height))

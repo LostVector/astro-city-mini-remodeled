@@ -1,4 +1,4 @@
-# Astro City Mini Setup
+# Astro City Mini - Remodeled Setup
 
 This alpha modifies the original Astro City Mini’s internal firmware. Use it at your own risk. Keep the verified factory backup so you can restore the Mini.
 
