@@ -90,30 +90,10 @@ How it works on the inside: [tools/acm](tools/acm/README.md) (the Mini build) an
 ## Built on Virtua Fighter 2 Recomp
 
 Astro City Mini - Remodeled is a fork of [Virtua Fighter 2 Recomp](https://github.com/mr-finster/vf2-recomp) by
-Mr Finster, which turns the arcade game into a native PC game for macOS, Windows and Linux / Steam Deck. The Mini
-versions of both games are built on its recompiler and its Model 2 emulation. For the PC version and its features
-(render scales up to 6x, widescreen, smooth motion, online play, random fighters and secret characters), see the
-upstream project: [play it in a browser](https://vf2-recomp.pages.dev/),
-[download it](https://github.com/mr-finster/vf2-recomp/releases/latest) or
-[watch the trailer](https://youtu.be/cUXXvIGlZ2c).
-
-## How it works
-
-The recompiler (`src/rec`) finds the i960 program's code with an address map (`src/rec/vf2_map.cpp`: where the
-functions start and where the indirect jumps lead, no bytes from the ROM), made from coverage runs, and turns it
-into native code with SLJIT as the game starts. Around it, code from MAME runs the rest of the Model 2A board: the
-TGP, the geometrizer and polygon renderer, the tile chip and the sound board's 68000 and SCSP.
-
-On the Mini, the same recompiled program and board code run on its ARM processor, with a small frontend of its
-own in place of the PC version's SDL 3 window, and the 3D drawn on the Mini's Mali-400 GPU with OpenGL ES 2.0. Details:
-[tools/acm](tools/acm/README.md).
-
-## How it's made
-
-Made with the help of AI coding tools. Every build is checked against the arcade: the recompiled i960 program runs
-side by side with MAME's interpreter, and the pictures, RAM and sound are compared frame by frame with MAME's.
-
-The whole story, with how the AI-assisted work was organised and checked: [docs/HOW-IT-WAS-MADE.md](docs/HOW-IT-WAS-MADE.md).
+Mr Finster, and both games on the Mini are built on its work. It runs the arcade's own i960 program, recompiled
+to native code from your ROM and checked against MAME instruction by instruction, with code from MAME for the rest
+of the Model 2 board. On the Mini this runs on its ARM processor, with the 3D drawn on its Mali-400 GPU with OpenGL
+ES 2.0. Details: [tools/acm](tools/acm/README.md). For the PC version, see the upstream project.
 
 ## Credits
 
